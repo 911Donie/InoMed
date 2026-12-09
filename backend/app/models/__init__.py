@@ -1,0 +1,72 @@
+from app.models.audit import AuditLog, SystemConfig
+from app.models.care_and_ai import (
+    AIClinicalSummary,
+    EducationArticle,
+    HealthReminder,
+    Message,
+    Notification,
+    PreventiveCarePlan,
+)
+from app.models.clinical import (
+    Allergy,
+    Appointment,
+    Consultation,
+    Diagnosis,
+    LaboratoryResult,
+    MedicalDocument,
+    MedicalRecord,
+    MedicalRecordVersion,
+    Medication,
+    Prescription,
+    PrescriptionItem,
+    RecordCorrectionRequest,
+    Vaccination,
+    VitalMeasurement,
+)
+from app.models.organization import (
+    Department,
+    Doctor,
+    DoctorVerificationRequest,
+    Hospital,
+    HospitalAdmission,
+    Patient,
+)
+from app.models.relationship import ConsentRecord, DoctorPatientRelationship
+from app.models.user import PasswordResetToken, User, UserSession
+
+__all__ = [
+    "User",
+    "UserSession",
+    "PasswordResetToken",
+    "Hospital",
+    "Department",
+    "Patient",
+    "Doctor",
+    "DoctorVerificationRequest",
+    "HospitalAdmission",
+    "DoctorPatientRelationship",
+    "ConsentRecord",
+    "Appointment",
+    "Consultation",
+    "MedicalRecord",
+    "MedicalRecordVersion",
+    "RecordCorrectionRequest",
+    "Prescription",
+    "PrescriptionItem",
+    "MedicalDocument",
+    "LaboratoryResult",
+    "Diagnosis",
+    "Allergy",
+    "Medication",
+    "VitalMeasurement",
+    "Vaccination",
+    "PreventiveCarePlan",
+    "HealthReminder",
+    "Notification",
+    "Message",
+    "EducationArticle",
+    "AIClinicalSummary",
+    "AuditLog",
+    "SystemConfig",
+]
+

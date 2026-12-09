@@ -1,0 +1,751 @@
+import React, { useState } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Activity,
+  Bot,
+  Calendar,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  FilePlus,
+  MessageSquare,
+  Pill,
+  ShieldAlert,
+  Users,
+} from 'lucide-react';
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { PortalLayout, NavItem } from '../layouts/PortalLayout';
+import { useAccessibility } from '../contexts/AccessibilityContext';
+import { useAuth } from '../contexts/AuthContext';
+import { api } from '../services/api';
+import { PatientEHR, RiskIndicator } from '../types/api';
+import { Alert, Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
+
+export const DoctorPortal: React.FC = () => {
+  const { user } = useAuth();
+  const { t, lowBandwidth } = useAccessibility();
+  const qc = useQueryClient();
+
+  const isVerified = user?.doctor_verification_status === 'approved';
+  const [search, setSearch] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const { data: patients = [] } = useQuery<any[]>({
+    queryKey: ['doctor-patients', search],
+    enabled: isVerified,
+    queryFn: async () => (await api.get('/doctors/me/patients', { params: search ? { search } : {} })).data,
+  });
+
+  const activePatientId = selectedPatientId || patients[0]?.id || null;
+
+  const { data: ehr } = useQuery<PatientEHR>({
+    queryKey: ['doctor-patient-ehr', activePatientId],
+    enabled: isVerified && !!activePatientId,
+    queryFn: async () => (await api.get(`/patients/${activePatientId}/ehr`)).data,
+  });
+
+  const { data: aiSummary } = useQuery<any>({
+    queryKey: ['doctor-ai-summary', activePatientId],
+    enabled: isVerified && !!activePatientId,
+    queryFn: async () => (await api.get(`/ai/patients/${activePatientId}/summary`)).data,
+  });
+
+  const { data: riskData } = useQuery<{ indicators: RiskIndicator[] }>({
+    queryKey: ['doctor-risk', activePatientId],
+    enabled: isVerified && !!activePatientId,
+    queryFn: async () => (await api.get(`/ai/patients/${activePatientId}/risk-indicators`)).data,
+  });
+
+  const { data: preventiveData } = useQuery<any>({
+    queryKey: ['doctor-preventive', activePatientId],
+    enabled: isVerified && !!activePatientId,
+    queryFn: async () => (await api.get(`/preventive-care/patient/${activePatientId}`)).data,
+  });
+
+  const { data: appointments = [] } = useQuery<any[]>({
+    queryKey: ['doctor-appointments'],
+    enabled: isVerified,
+    queryFn: async () => (await api.get('/appointments')).data,
+  });
+
+  const { data: messages = [] } = useQuery<any[]>({
+    queryKey: ['doctor-messages'],
+    enabled: isVerified,
+    queryFn: async () => (await api.get('/messages')).data,
+  });
+
+  const { data: patientAudit = [] } = useQuery<any[]>({
+    queryKey: ['doctor-patient-audit', activePatientId],
+    enabled: isVerified && !!activePatientId,
+    queryFn: async () => (await api.get(`/patients/${activePatientId}/audit-log`)).data,
+  });
+
+  // Clinical action form states
+  const [medName, setMedName] = useState('');
+  const [medDosage, setMedDosage] = useState('');
+  const [medFreq, setMedFreq] = useState('Once daily');
+  const [medDays, setMedDays] = useState('30');
+  const [rxDiagnosis, setRxDiagnosis] = useState('');
+  const [rxNotes, setRxNotes] = useState('');
+
+  const [amendRxId, setAmendRxId] = useState<string | null>(null);
+  const [amendReason, setAmendReason] = useState('');
+  const [amendDosage, setAmendDosage] = useState('');
+  const [amendMed, setAmendMed] = useState('');
+
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteSummary, setNoteSummary] = useState('');
+  const [consultComplaint, setConsultComplaint] = useState('');
+  const [consultNotes, setConsultNotes] = useState('');
+  const [diagCondition, setDiagCondition] = useState('');
+  const [diagCode, setDiagCode] = useState('');
+
+  const [reportTitle, setReportTitle] = useState('');
+  const [reportFile, setReportFile] = useState<File | null>(null);
+
+  const [availMonday, setAvailMonday] = useState('09:00-13:00, 16:00-18:00');
+  const [teleEnabled, setTeleEnabled] = useState(true);
+  const [msgSubject, setMsgSubject] = useState('');
+  const [msgBody, setMsgBody] = useState('');
+
+  const navItems: NavItem[] = [
+    { to: '/doctor', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
+    { to: '/doctor/ehr', label: t('clinicalWorkspace'), icon: <ClipboardList className="h-4 w-4" /> },
+    { to: '/doctor/prescriptions', label: t('prescriptions'), icon: <Pill className="h-4 w-4" /> },
+    { to: '/doctor/ai-review', label: 'AI & Risk Review', icon: <Bot className="h-4 w-4" /> },
+    { to: '/doctor/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
+    { to: '/doctor/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
+    { to: '/doctor/availability', label: t('availability'), icon: <Clock className="h-4 w-4" /> },
+  ];
+
+  if (!isVerified) {
+    return (
+      <PortalLayout portalTitle="Doctor Portal" navItems={navItems}>
+        <Card className="mx-auto max-w-xl">
+          <div className="flex items-center gap-3 text-amber-700">
+            <ShieldAlert className="h-6 w-6" />
+            <h1 className="text-lg font-bold">Doctor Credential Verification Required</h1>
+          </div>
+          <p className="mt-2 text-sm text-slate-600">
+            Current Verification Status: <Badge tone="amber">{user?.doctor_verification_status || 'pending'}</Badge>
+          </p>
+          <p className="mt-3 text-sm text-slate-700">
+            Clinical EHR access, prescription authoring, and patient communications are strictly blocked on the server until a System Administrator or Hospital Administrator verifies and approves your medical license.
+          </p>
+        </Card>
+      </PortalLayout>
+    );
+  }
+
+  const vitalChartData = (ehr?.vital_measurements || []).map((v) => ({
+    date: new Date(v.measured_at).toLocaleDateString(),
+    systolic: v.systolic_bp,
+    diastolic: v.diastolic_bp,
+    glucose: v.blood_glucose_mg_dl,
+  }));
+
+  const patientSelector = (
+    <Card className="mb-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex-1 min-w-[200px]">
+          <Input
+            label="Search Authorised Patients (Name or MRN)"
+            placeholder="Search within your care scope..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="flex-1 min-w-[240px]">
+          <Select
+            label="Active Patient Context"
+            value={activePatientId || ''}
+            onChange={(e) => setSelectedPatientId(e.target.value)}
+          >
+            {patients.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.full_name} ({p.medical_record_number})
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+    </Card>
+  );
+
+  return (
+    <PortalLayout portalTitle="Doctor Portal" navItems={navItems}>
+      {feedback && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900">
+          <span>{feedback}</span>
+          <button onClick={() => setFeedback(null)} className="text-xs font-semibold underline">Dismiss</button>
+        </div>
+      )}
+
+      {patientSelector}
+
+      <Routes>
+        <Route
+          index
+          element={
+            <div className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard label="Authorised Patients" value={patients.length} icon={<Users className="h-5 w-5" />} />
+                <StatCard label="Scheduled Appointments" value={appointments.filter((a) => a.status === 'scheduled').length} icon={<Calendar className="h-5 w-5" />} />
+                <StatCard
+                  label="Risk Alerts Requiring Review"
+                  value={(riskData?.indicators || []).filter((i) => i.clinician_review_required).length}
+                  icon={<ShieldAlert className="h-5 w-5" />}
+                />
+                <StatCard
+                  label="Open Correction Requests"
+                  value={(ehr?.correction_requests || []).filter((c) => c.status === 'open').length}
+                  icon={<CheckCircle2 className="h-5 w-5" />}
+                />
+              </div>
+
+              {ehr && (
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <Card>
+                    <h2 className="mb-3 text-base font-bold text-slate-900">
+                      Patient Overview: {ehr.patient.full_name}
+                    </h2>
+                    <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
+                      <p><strong>MRN:</strong> {ehr.patient.medical_record_number}</p>
+                      <p><strong>Blood Group:</strong> {ehr.patient.blood_group}</p>
+                      <p><strong>DOB:</strong> {ehr.patient.date_of_birth || 'Not recorded'}</p>
+                      <p><strong>Sex:</strong> {ehr.patient.biological_sex}</p>
+                    </div>
+                    <div className="mt-3">
+                      <p className="text-xs font-bold text-rose-700">Allergies:</p>
+                      <p className="text-xs text-slate-700">
+                        {ehr.allergies.map((a) => `${a.allergen} (${a.reaction})`).join(', ') || 'None recorded'}
+                      </p>
+                    </div>
+                    <div className="mt-3">
+                      <p className="text-xs font-bold text-slate-800">Active Diagnoses:</p>
+                      <ul className="mt-1 list-disc pl-4 text-xs text-slate-700">
+                        {ehr.diagnoses.map((d) => (
+                          <li key={d.id}>{d.condition_name} ({d.icd10_code || 'Uncoded'}) — {d.diagnosed_date}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </Card>
+
+                  <Card>
+                    <h2 className="mb-3 text-base font-bold text-slate-900">Historical Vital Comparison</h2>
+                    {vitalChartData.length > 0 && !lowBandwidth ? (
+                      <div className="h-56 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={vitalChartData}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                            <YAxis tick={{ fontSize: 11 }} />
+                            <Tooltip />
+                            <Legend />
+                            <Line type="monotone" dataKey="systolic" name="Systolic BP" stroke="#0369a1" strokeWidth={2} />
+                            <Line type="monotone" dataKey="glucose" name="Glucose" stroke="#d97706" strokeWidth={2} />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">
+                        {vitalChartData.length === 0 ? 'No vitals recorded.' : 'Low-bandwidth mode enabled; check table in Clinical Workspace.'}
+                      </p>
+                    )}
+                  </Card>
+                </div>
+              )}
+            </div>
+          }
+        />
+
+        <Route
+          path="ehr"
+          element={
+            ehr ? (
+              <div className="space-y-6">
+                <div className="grid gap-6 lg:grid-cols-3">
+                  {/* Author Clinical Note / Consultation / Diagnosis */}
+                  <Card>
+                    <h3 className="mb-3 text-sm font-bold text-slate-900">Add Clinical Record (Signed v1)</h3>
+                    <form
+                      className="space-y-2.5"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await api.post('/medical-records', {
+                          patient_id: ehr.patient.id,
+                          record_type: 'clinical_note',
+                          title: noteTitle,
+                          summary: noteSummary,
+                          clinical_content: { note: noteSummary },
+                        });
+                        setNoteTitle('');
+                        setNoteSummary('');
+                        setFeedback('Finalised clinical record created (v1).');
+                        qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
+                      }}
+                    >
+                      <Input label="Record Title" required value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} />
+                      <textarea
+                        className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                        rows={3}
+                        required
+                        placeholder="Clinical summary..."
+                        value={noteSummary}
+                        onChange={(e) => setNoteSummary(e.target.value)}
+                      />
+                      <Button type="submit" size="sm" className="w-full">Sign & Finalise Record</Button>
+                    </form>
+
+                    <hr className="my-4 border-slate-200" />
+                    <h3 className="mb-2 text-sm font-bold text-slate-900">Add Consultation & Diagnosis</h3>
+                    <form
+                      className="space-y-2"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await api.post('/consultations', {
+                          patient_id: ehr.patient.id,
+                          chief_complaint: consultComplaint,
+                          clinical_notes: consultNotes,
+                        });
+                        if (diagCondition) {
+                          await api.post('/diagnoses', {
+                            patient_id: ehr.patient.id,
+                            condition_name: diagCondition,
+                            icd10_code: diagCode || null,
+                            diagnosed_date: new Date().toISOString().slice(0, 10),
+                          });
+                        }
+                        setConsultComplaint('');
+                        setConsultNotes('');
+                        setDiagCondition('');
+                        setFeedback('Consultation and diagnosis recorded.');
+                        qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
+                      }}
+                    >
+                      <Input label="Chief Complaint" required value={consultComplaint} onChange={(e) => setConsultComplaint(e.target.value)} />
+                      <Input label="Clinical Notes" required value={consultNotes} onChange={(e) => setConsultNotes(e.target.value)} />
+                      <Input label="Diagnosis (Optional)" value={diagCondition} onChange={(e) => setDiagCondition(e.target.value)} />
+                      <Input label="ICD-10 Code (Optional)" value={diagCode} onChange={(e) => setDiagCode(e.target.value)} />
+                      <Button type="submit" size="sm" variant="secondary" className="w-full">Save Consultation</Button>
+                    </form>
+                  </Card>
+
+                  {/* Records, Correction Requests, Document Upload & Audit */}
+                  <div className="space-y-4 lg:col-span-2">
+                    <Card>
+                      <h3 className="mb-3 text-base font-bold text-slate-900">Medical Records (Author-Owned & Versioned)</h3>
+                      <div className="space-y-3">
+                        {ehr.medical_records.map((rec) => (
+                          <div key={rec.id} className="rounded-lg border border-slate-200 p-3 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <p className="text-sm font-bold text-slate-900">{rec.title}</p>
+                                <p className="text-slate-500">Author: Dr. {rec.creator_doctor_name} • Version {rec.version_number} ({rec.status})</p>
+                              </div>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={async () => {
+                                  const reason = window.prompt('Enter clinical amendment reason:');
+                                  const updatedSummary = window.prompt('Enter updated clinical summary:', rec.summary);
+                                  if (!reason || !updatedSummary) return;
+                                  try {
+                                    await api.post(`/medical-records/${rec.id}/amend`, {
+                                      summary: updatedSummary,
+                                      clinical_content: rec.clinical_content,
+                                      amendment_reason: reason,
+                                    });
+                                    setFeedback('Record amended (new immutable version created).');
+                                    qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
+                                  } catch (err: any) {
+                                    setFeedback(err.response?.data?.detail || 'Amendment blocked by permission rules.');
+                                  }
+                                }}
+                              >
+                                Amend (New Version)
+                              </Button>
+                            </div>
+                            <p className="mt-2 text-slate-700">{rec.summary}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+
+                    <Card>
+                      <h3 className="mb-2 text-sm font-bold text-slate-900">Upload Clinician-Verified Medical Report</h3>
+                      <form
+                        className="flex flex-wrap items-end gap-2"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!reportFile) return;
+                          const fd = new FormData();
+                          fd.append('patient_id', ehr.patient.id);
+                          fd.append('title', reportTitle);
+                          fd.append('category', 'clinical_report');
+                          fd.append('file', reportFile);
+                          try {
+                            await api.post('/documents/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+                            setReportTitle('');
+                            setReportFile(null);
+                            setFeedback('Encrypted clinician-verified report uploaded.');
+                            qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
+                          } catch (err: any) {
+                            setFeedback(err.response?.data?.detail || 'Upload failed.');
+                          }
+                        }}
+                      >
+                        <div className="flex-1 min-w-[180px]">
+                          <Input label="Report Title" required value={reportTitle} onChange={(e) => setReportTitle(e.target.value)} />
+                        </div>
+                        <input type="file" accept=".pdf,.png,.jpg,.jpeg" required onChange={(e) => setReportFile(e.target.files?.[0] || null)} className="text-xs" />
+                        <Button type="submit" size="sm"><FilePlus className="h-4 w-4" /> Upload</Button>
+                      </form>
+                    </Card>
+
+                    <Card>
+                      <h3 className="mb-2 text-sm font-bold text-slate-900">Patient Record Audit Trail</h3>
+                      <div className="max-h-48 overflow-y-auto space-y-1.5 text-xs">
+                        {patientAudit.map((a) => (
+                          <div key={a.id} className="flex justify-between border-b border-slate-100 py-1">
+                            <span>{a.actor_name} — {a.event_type} ({a.action})</span>
+                            <Badge tone={a.outcome === 'success' ? 'green' : 'red'}>{a.outcome}</Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">Select an assigned patient.</p>
+            )
+          }
+        />
+
+        <Route
+          path="prescriptions"
+          element={
+            ehr ? (
+              <div className="grid gap-6 lg:grid-cols-3">
+                <Card>
+                  <h2 className="mb-3 text-base font-bold text-slate-900">Create Digital Prescription</h2>
+                  <form
+                    className="space-y-2.5"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      await api.post('/prescriptions', {
+                        patient_id: ehr.patient.id,
+                        diagnosis_reference: rxDiagnosis,
+                        instructions: rxNotes,
+                        items: [
+                          {
+                            medication_name: medName,
+                            dosage: medDosage,
+                            frequency: medFreq,
+                            duration_days: Number(medDays) || 30,
+                          },
+                        ],
+                      });
+                      setMedName('');
+                      setMedDosage('');
+                      setRxDiagnosis('');
+                      setRxNotes('');
+                      setFeedback('Digitally signed prescription created.');
+                      qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
+                    }}
+                  >
+                    <Input label="Diagnosis Reference" required value={rxDiagnosis} onChange={(e) => setRxDiagnosis(e.target.value)} />
+                    <Input label="Medication Name" required value={medName} onChange={(e) => setMedName(e.target.value)} />
+                    <Input label="Dosage" required value={medDosage} onChange={(e) => setMedDosage(e.target.value)} placeholder="e.g., 5 mg" />
+                    <Input label="Frequency" required value={medFreq} onChange={(e) => setMedFreq(e.target.value)} />
+                    <Input label="Duration (Days)" type="number" required value={medDays} onChange={(e) => setMedDays(e.target.value)} />
+                    <Input label="Instructions" value={rxNotes} onChange={(e) => setRxNotes(e.target.value)} />
+                    <Button type="submit" className="w-full">Sign & Issue Prescription</Button>
+                  </form>
+                </Card>
+
+                <div className="space-y-3 lg:col-span-2">
+                  {ehr.prescriptions.map((rx) => (
+                    <Card key={rx.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {rx.diagnosis_reference || 'Prescription'} — v{rx.version_number}
+                          </p>
+                          <p className="text-xs text-slate-500">By Dr. {rx.creator_doctor_name} • {new Date(rx.created_at).toLocaleString()}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge tone={rx.status === 'active' ? 'green' : 'amber'}>{rx.status}</Badge>
+                          {rx.status === 'active' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setAmendRxId(rx.id);
+                                setAmendMed(rx.items[0]?.medication_name || '');
+                                setAmendDosage(rx.items[0]?.dosage || '');
+                              }}
+                            >
+                              Amend Version
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      <ul className="mt-2 text-xs text-slate-700">
+                        {rx.items.map((i) => (
+                          <li key={i.id}>• <strong>{i.medication_name}</strong> — {i.dosage}, {i.frequency} ({i.duration_days} days)</li>
+                        ))}
+                      </ul>
+                    </Card>
+                  ))}
+
+                  {amendRxId && (
+                    <Card className="border-amber-300 bg-amber-50/40">
+                      <h3 className="mb-2 text-sm font-bold text-slate-900">Amend Prescription (Creates New Version)</h3>
+                      <form
+                        className="space-y-2.5"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          try {
+                            await api.post(`/prescriptions/${amendRxId}/amend`, {
+                              amendment_reason: amendReason,
+                              items: [{ medication_name: amendMed, dosage: amendDosage, frequency: 'Once daily', duration_days: 30 }],
+                            });
+                            setAmendRxId(null);
+                            setAmendReason('');
+                            setFeedback('Prescription amended: new version active, previous version preserved.');
+                            qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
+                          } catch (err: any) {
+                            setFeedback(err.response?.data?.detail || 'Amendment rejected.');
+                          }
+                        }}
+                      >
+                        <Input label="Amendment Reason" required value={amendReason} onChange={(e) => setAmendReason(e.target.value)} />
+                        <Input label="Medication" required value={amendMed} onChange={(e) => setAmendMed(e.target.value)} />
+                        <Input label="Updated Dosage" required value={amendDosage} onChange={(e) => setAmendDosage(e.target.value)} />
+                        <div className="flex gap-2">
+                          <Button type="submit" size="sm">Confirm New Version</Button>
+                          <Button type="button" size="sm" variant="ghost" onClick={() => setAmendRxId(null)}>Cancel</Button>
+                        </div>
+                      </form>
+                    </Card>
+                  )}
+                </div>
+              </div>
+            ) : null
+          }
+        />
+
+        <Route
+          path="ai-review"
+          element={
+            <div className="space-y-6">
+              <Alert tone="warning">{aiSummary?.disclaimer || t('aiDisclaimer')}</Alert>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Card>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="text-base font-bold text-slate-900">AI Traceable Patient Summary</h2>
+                    <Badge tone={aiSummary?.clinician_reviewed ? 'green' : 'amber'}>
+                      {aiSummary?.clinician_reviewed ? 'Clinician Reviewed' : 'Awaiting Doctor Review'}
+                    </Badge>
+                  </div>
+                  {aiSummary && (
+                    <div className="space-y-3 text-xs text-slate-700">
+                      <div>
+                        <p className="font-bold text-slate-900">Diagnoses (with Record Traceability):</p>
+                        {aiSummary.previous_diagnoses.map((d: any, i: number) => (
+                          <p key={i}>• {d.condition} ({d.date}) — <em>{d.source}</em></p>
+                        ))}
+                      </div>
+                      <div>
+                        <p className="font-bold text-slate-900">Abnormal Labs:</p>
+                        {aiSummary.abnormal_test_results.map((l: any, i: number) => (
+                          <p key={i}>• {l.test_name}: {l.result} ({l.date}) — <em>{l.source}</em></p>
+                        ))}
+                      </div>
+                      {aiSummary.data_completeness_gaps?.length > 0 && (
+                        <div className="rounded bg-slate-100 p-2">
+                          <p className="font-bold">Unavailable / Missing EHR Fields:</p>
+                          <p>{aiSummary.data_completeness_gaps.join(', ')}</p>
+                        </div>
+                      )}
+                      {!aiSummary.clinician_reviewed && (
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            await api.post(`/ai/summaries/${aiSummary.summary_id}/review`);
+                            setFeedback('AI summary marked as clinician reviewed.');
+                            qc.invalidateQueries({ queryKey: ['doctor-ai-summary', activePatientId] });
+                          }}
+                        >
+                          Confirm Clinician Review
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </Card>
+
+                <Card>
+                  <h2 className="mb-3 text-base font-bold text-slate-900">Risk Indicators & Preventive Care Approval</h2>
+                  <div className="space-y-2.5 text-xs">
+                    {(riskData?.indicators || []).map((ind, idx) => (
+                      <div key={idx} className="rounded-lg border border-slate-200 p-2.5">
+                        <p className="font-bold text-slate-900">{ind.indicator}: {ind.observed_measurement}</p>
+                        <p className="text-slate-600">{ind.historical_trend}</p>
+                        <p className="text-sky-800">{ind.recommended_next_step}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <hr className="my-3 border-slate-200" />
+                  <h3 className="mb-2 text-xs font-bold uppercase text-slate-500">Suggested Preventive Items</h3>
+                  <div className="space-y-2">
+                    {(preventiveData?.suggested_items || []).map((s: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between rounded border border-slate-200 p-2 text-xs">
+                        <span>{s.title_en}</span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={async () => {
+                            await api.post('/preventive-care', {
+                              patient_id: activePatientId,
+                              title_en: s.title_en,
+                              title_ta: s.title_ta,
+                              category: s.category,
+                              description_en: s.description_en,
+                              description_ta: s.description_ta,
+                              recommended_frequency: s.recommended_frequency,
+                            });
+                            setFeedback('Preventive care item approved for patient.');
+                            qc.invalidateQueries({ queryKey: ['doctor-preventive', activePatientId] });
+                          }}
+                        >
+                          Approve
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </div>
+            </div>
+          }
+        />
+
+        <Route
+          path="appointments"
+          element={
+            <Card>
+              <h2 className="mb-3 text-base font-bold text-slate-900">Appointment Schedule</h2>
+              <div className="space-y-2.5">
+                {appointments.map((a) => (
+                  <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+                    <div>
+                      <p className="font-bold">{a.patient_name}</p>
+                      <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString()} • {a.appointment_type} • {a.reason}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge tone={a.status === 'completed' ? 'green' : 'blue'}>{a.status}</Badge>
+                      {a.status === 'scheduled' && (
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            await api.patch(`/appointments/${a.id}`, { status: 'completed' });
+                            qc.invalidateQueries({ queryKey: ['doctor-appointments'] });
+                          }}
+                        >
+                          Mark Completed
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          }
+        />
+
+        <Route
+          path="messages"
+          element={
+            <div className="grid gap-6 lg:grid-cols-3">
+              <Card className="lg:col-span-2">
+                <h2 className="mb-3 text-base font-bold text-slate-900">Patient Communications</h2>
+                <div className="space-y-2.5">
+                  {messages.map((m) => (
+                    <div key={m.id} className="rounded-lg border border-slate-200 p-3 text-xs">
+                      <p className="font-bold text-slate-900">{m.subject}</p>
+                      <p className="text-slate-500">{m.sender_name} → {m.recipient_name}</p>
+                      <p className="mt-1 text-slate-700">{m.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+              <Card>
+                <h3 className="mb-3 text-sm font-bold text-slate-900">Message Active Patient</h3>
+                <form
+                  className="space-y-2.5"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!ehr) return;
+                    await api.post('/messages', {
+                      recipient_user_id: ehr.patient.user_id,
+                      patient_id: ehr.patient.id,
+                      subject: msgSubject,
+                      body: msgBody,
+                    });
+                    setMsgSubject('');
+                    setMsgBody('');
+                    qc.invalidateQueries({ queryKey: ['doctor-messages'] });
+                  }}
+                >
+                  <Input label="Subject" required value={msgSubject} onChange={(e) => setMsgSubject(e.target.value)} />
+                  <textarea className="w-full rounded-lg border border-slate-300 p-2 text-xs" rows={4} required value={msgBody} onChange={(e) => setMsgBody(e.target.value)} />
+                  <Button type="submit" size="sm" className="w-full">Send Secure Message</Button>
+                </form>
+              </Card>
+            </div>
+          }
+        />
+
+        <Route
+          path="availability"
+          element={
+            <Card className="max-w-lg">
+              <h2 className="mb-3 text-base font-bold text-slate-900">Manage Clinic & Teleconsultation Availability</h2>
+              <div className="space-y-3">
+                <Input label="Monday Slots" value={availMonday} onChange={(e) => setAvailMonday(e.target.value)} />
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={teleEnabled} onChange={(e) => setTeleEnabled(e.target.checked)} />
+                  Enable Teleconsultation Bookings
+                </label>
+                <Button
+                  onClick={async () => {
+                    await api.put('/doctors/me/availability', {
+                      availability_schedule: { monday: availMonday.split(',').map((s) => s.trim()) },
+                      teleconsultation_enabled: teleEnabled,
+                    });
+                    setFeedback('Availability schedule updated.');
+                  }}
+                >
+                  Save Availability
+                </Button>
+              </div>
+            </Card>
+          }
+        />
+      </Routes>
+    </PortalLayout>
+  );
+};
+

@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :focus-visible {
+    outline: 3px solid #0284c7;
+    outline-offset: 2px;
+  }
+
+  html.large-text {
+    font-size: 18px;
+  }
+
+  html.high-contrast body {
+    background-color: #ffffff;
+    color: #000000;
+  }
+
+  html.high-contrast .card-surface {
+    border-color: #0f172a !important;
+    border-width: 2px !important;
+  }
+
+  html.low-bandwidth *,
+  html.low-bandwidth *::before,
+  html.low-bandwidth *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
