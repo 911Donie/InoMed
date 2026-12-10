@@ -1,6 +1,6 @@
-# InoMed — Unified Patient–Doctor Portal
+# MediBridge — Unified Patient–Doctor Portal
 
-InoMed is a full-stack, security-first healthcare portal connecting **Patients**, **Verified Doctors**, **Hospitals**, and **System Administrators** around one unified, version-controlled Electronic Health Record (EHR). Doctors upload and edit records; patients get a read-only view. It adds medicine details, doctor-approved disease prevention guides, a chat assistant, symptom tracking that alerts the care team, Google Meet follow-ups, and English / Tamil / Hindi support.
+MediBridge is a full-stack, security-first healthcare portal connecting **Patients**, **Verified Doctors**, **Hospitals**, and **System Administrators** around one unified, version-controlled Electronic Health Record (EHR). Doctors upload and edit records; patients get a read-only view. It adds medicine details, doctor-approved disease prevention guides, a chat assistant, symptom tracking that alerts the care team, Google Meet follow-ups, and English / Tamil / Hindi support.
 
 > The project started as "UnifiedCare AI". Demo account emails still use the `unifiedcare.example` domain.
 
@@ -21,7 +21,7 @@ InoMed is a full-stack, security-first healthcare portal connecting **Patients**
   - Bilingual (English & Tamil) RAG educational assistant with prompt-injection defence and immediate emergency symptom escalation.
 - **Accessibility & Low-Resource Support**: Mobile-first UI, English + Tamil (`தமிழ்`) + Hindi (`हिन्दी`) localisation, Low-Bandwidth Mode (switches charts to lightweight tables & disables animations), Large Text mode, and High Contrast mode.
 
-### InoMed feature modules
+### MediBridge feature modules
 
 | Module | Patient | Doctor |
 |---|---|---|
@@ -42,7 +42,7 @@ InoMed is a full-stack, security-first healthcare portal connecting **Patients**
 ## Project Structure
 
 ```
-InoMed/
+MediBridge/
 ├── backend/
 │   ├── app/
 │   │   ├── ai/            # Risk engine, traceable summariser, chat assistant, symptom triage

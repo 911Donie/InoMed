@@ -83,12 +83,12 @@ export const AdminPortal: React.FC = () => {
           path="verifications"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('ad_verif_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('ad_verif_title')}</h2>
               <div className="space-y-3">
                 {verifications.map((v) => (
                   <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm">
                     <div>
-                      <p className="font-bold text-slate-900">{v.doctor_name} — {v.specialisation}</p>
+                      <p className="font-semibold text-slate-900">{v.doctor_name} — {v.specialisation}</p>
                       <p className="text-xs text-slate-600">
                         {t('ad_license')}: <span className="font-mono">{v.submitted_license_number}</span> ({v.submitted_authority}) • {v.qualifications}
                       </p>
@@ -139,7 +139,7 @@ export const AdminPortal: React.FC = () => {
           path="users"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('ad_users_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('ad_users_title')}</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-200 text-slate-500">
@@ -187,12 +187,12 @@ export const AdminPortal: React.FC = () => {
           path="hospitals"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('ad_hospitals_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('ad_hospitals_title')}</h2>
               <div className="space-y-3">
                 {hospitals.map((h) => (
                   <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                     <div>
-                      <p className="font-bold">{h.name}</p>
+                      <p className="font-semibold">{h.name}</p>
                       <p className="text-xs text-slate-600">{h.registration_number} • {h.city}, {h.state}</p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -221,7 +221,7 @@ export const AdminPortal: React.FC = () => {
           path="security"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('ad_security_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('ad_security_title')}</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-200 text-slate-500">

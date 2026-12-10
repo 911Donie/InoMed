@@ -1,6 +1,6 @@
 import { Dictionary } from './types';
 
-/** Strings for the InoMed feature modules (src/features). Keys are prefixed to avoid clashes. */
+/** Strings for the MediBridge feature modules (src/features). Keys are prefixed to avoid clashes. */
 export const featuresStrings: Dictionary = {
   // Generic
   ft_cancel: { en: 'Cancel', ta: 'ரத்து செய்', hi: 'रद्द करें' },

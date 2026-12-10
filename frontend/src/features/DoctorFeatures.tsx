@@ -270,7 +270,7 @@ const AlertRow: React.FC<{ alert: SymptomLog; onMsg: (m: string) => void }> = ({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-bold text-slate-900">{alert.patient_name}</p>
+            <p className="font-semibold text-slate-900">{alert.patient_name}</p>
             <span className="font-mono text-xs text-slate-500">{alert.medical_record_number}</span>
             <TriageBadge level={alert.triage_level} />
             {alert.status !== 'open' && <Badge tone="neutral">{label('status_', alert.status)}</Badge>}
@@ -357,7 +357,7 @@ export const SymptomAlerts: React.FC = () => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">{t('symptomAlerts')}</h1>
+          <h1 className="text-xl font-semibold text-slate-900">{t('symptomAlerts')}</h1>
           <p className="text-sm text-slate-600">{t('ft_alertsIntro')}</p>
         </div>
         <label className="flex items-center gap-2 text-xs text-slate-700">
@@ -397,17 +397,17 @@ export const PatientMonitoringCard: React.FC<{ patientId: string }> = ({ patient
   });
   return (
     <Card>
-      <h2 className="mb-3 text-base font-bold text-slate-900">{t('ft_homeMonitoring')}</h2>
+      <h2 className="mb-3 text-base font-semibold text-slate-900">{t('ft_homeMonitoring')}</h2>
       <div className="mb-3 flex flex-wrap gap-4 text-xs">
         <div>
           <p className="uppercase tracking-wide text-slate-500">{t('ft_adherence7dMeds')}</p>
-          <p className={`text-xl font-bold ${adherence?.overall_percent != null && adherence.overall_percent < 70 ? 'text-rose-700' : 'text-slate-900'}`}>
+          <p className={`text-xl font-semibold ${adherence?.overall_percent != null && adherence.overall_percent < 70 ? 'text-rose-700' : 'text-slate-900'}`}>
             {adherence?.overall_percent != null ? `${adherence.overall_percent}%` : '—'}
           </p>
         </div>
         <div>
           <p className="uppercase tracking-wide text-slate-500">{t('ft_openSymptomReports')}</p>
-          <p className="text-xl font-bold text-slate-900">{symptoms.filter((s) => s.status === 'open').length}</p>
+          <p className="text-xl font-semibold text-slate-900">{symptoms.filter((s) => s.status === 'open').length}</p>
         </div>
       </div>
       {adherence && adherence.items.length > 0 && (
@@ -424,7 +424,7 @@ export const PatientMonitoringCard: React.FC<{ patientId: string }> = ({ patient
           ))}
         </ul>
       )}
-      <p className="mb-1 text-xs font-bold uppercase text-slate-500">{t('ft_recentSymptoms')}</p>
+      <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{t('ft_recentSymptoms')}</p>
       <ul className="max-h-48 space-y-1.5 overflow-y-auto text-xs">
         {symptoms.slice(0, 8).map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-2 border-b border-slate-100 py-1">

@@ -1,24 +1,110 @@
 /** @type {import('tailwindcss').Config} */
+
+// MediBridge clinical palette.
+// The app's components use Tailwind's default colour families (sky, teal, rose, amber,
+// emerald, slate). Re-tuning those families here gives the whole portal a calm,
+// hospital-style look without touching every class name: muted clinical blue as the
+// primary, sage teal as the secondary, and desaturated status colours that still meet
+// WCAG AA contrast at the 700/800 shades used for text.
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+      },
       colors: {
-        brand: {
-          50: '#eff8ff',
-          100: '#dbeefe',
-          500: '#0284c7',
-          600: '#0369a1',
-          700: '#0c4a6e',
+        // Primary: clinical blue
+        sky: {
+          50: '#f2f7f9',
+          100: '#e3eef2',
+          200: '#c6dce4',
+          300: '#9fc2cf',
+          400: '#6f9fb1',
+          500: '#4a8197',
+          600: '#33677d',
+          700: '#285569',
+          800: '#204556',
+          900: '#1a3846',
         },
-        tealcare: {
-          50: '#f0fdfa',
-          500: '#0d9488',
-          600: '#0f766e',
+        // Secondary: sage teal
+        teal: {
+          50: '#f2f8f6',
+          100: '#e0efea',
+          200: '#c3ded5',
+          300: '#9cc7b9',
+          400: '#6eaa98',
+          500: '#4d8e7c',
+          600: '#3b7464',
+          700: '#315f53',
+          800: '#294d44',
+          900: '#223f38',
         },
+        // Status: muted clinical red
+        rose: {
+          50: '#fbf4f4',
+          100: '#f5e3e3',
+          200: '#ebc8c8',
+          300: '#dca2a2',
+          400: '#c77777',
+          500: '#b05757',
+          600: '#984444',
+          700: '#7f3737',
+          800: '#672e2e',
+          900: '#552828',
+        },
+        // Status: muted ochre
+        amber: {
+          50: '#fbf8ef',
+          100: '#f4ebd3',
+          200: '#e8d6aa',
+          300: '#d8ba76',
+          400: '#c69d4c',
+          500: '#ad8235',
+          600: '#8f682a',
+          700: '#735325',
+          800: '#5f4522',
+          900: '#4f3920',
+        },
+        // Status: muted green
+        emerald: {
+          50: '#f1f7f2',
+          100: '#dfeee2',
+          200: '#c0dcc6',
+          300: '#97c3a1',
+          400: '#6ca67a',
+          500: '#4f8a5e',
+          600: '#3e704b',
+          700: '#345b3f',
+          800: '#2c4a35',
+          900: '#253d2d',
+        },
+        // Neutrals: cool clinical grey
+        slate: {
+          50: '#f5f7f8',
+          100: '#eceff2',
+          200: '#dde2e7',
+          300: '#c5ccd4',
+          400: '#98a2ae',
+          500: '#6b7684',
+          600: '#525c69',
+          700: '#3d4652',
+          800: '#2a313b',
+          900: '#1b2129',
+        },
+      },
+      borderRadius: {
+        lg: '0.375rem',
+        xl: '0.5rem',
+        '2xl': '0.625rem',
+      },
+      boxShadow: {
+        sm: '0 1px 1px rgba(27, 33, 41, 0.03)',
+        DEFAULT: '0 1px 2px rgba(27, 33, 41, 0.05)',
+        md: '0 2px 6px rgba(27, 33, 41, 0.06)',
+        lg: '0 6px 16px rgba(27, 33, 41, 0.08)',
       },
     },
   },
   plugins: [],
 }
-

@@ -208,7 +208,7 @@ def download_document(
     db.commit()
 
     ext = ".pdf" if doc.mime_type == "application/pdf" else (".png" if doc.mime_type == "image/png" else ".jpg")
-    safe_filename = f"unifiedcare_{doc.id}{ext}"
+    safe_filename = f"medibridge_{doc.id}{ext}"
     return Response(
         content=plaintext,
         media_type=doc.mime_type,

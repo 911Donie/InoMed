@@ -1,4 +1,4 @@
-"""Idempotent seed data for InoMed modules (prevention library, medicine details, symptom tracker demo)."""
+"""Idempotent seed data for MediBridge modules (prevention library, medicine details, symptom tracker demo)."""
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
@@ -285,7 +285,7 @@ GUIDES: list[dict] = [
 
 
 def seed_feature_data(db: Session) -> None:
-    """Adds InoMed demo content without touching existing data. Safe to run on every start-up."""
+    """Adds MediBridge demo content without touching existing data. Safe to run on every start-up."""
     doc_user = db.query(User).filter(User.email == "doctor.verified@unifiedcare.example").first()
     doctor = db.query(Doctor).filter(Doctor.user_id == doc_user.id).first() if doc_user else None
     now = datetime.now(timezone.utc)

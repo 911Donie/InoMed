@@ -1,4 +1,4 @@
-"""InoMed modules: symptom tracker, disease prevention library, medication adherence, follow-up metadata.
+"""MediBridge modules: symptom tracker, disease prevention library, medication adherence, follow-up metadata.
 
 Idempotent on purpose: revision 0001 builds the schema from the live ORM metadata, so on a brand-new
 database these tables/columns may already exist by the time this revision runs.

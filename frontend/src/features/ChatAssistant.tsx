@@ -15,7 +15,7 @@ interface ChatMsg {
   disclaimer?: string;
 }
 
-const STORAGE_KEY = 'inomed_chat_history';
+const STORAGE_KEY = 'medibridge_chat_history';
 
 const loadHistory = (): ChatMsg[] => {
   try {
@@ -78,7 +78,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
             <Bot className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900">{t('aiAssistant')}</h2>
+            <h2 className="text-sm font-semibold text-slate-900">{t('aiAssistant')}</h2>
             <p className="text-[11px] text-slate-500">{t('aiDisclaimer')}</p>
           </div>
         </div>
@@ -94,7 +94,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
           <div className="mt-0.5 shrink-0 rounded-full bg-sky-100 p-1.5 text-sky-700">
             <Bot className="h-3.5 w-3.5" />
           </div>
-          <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm ring-1 ring-slate-200">
+          <div className="max-w-[85%] rounded-lg rounded-tl-sm bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm ring-1 ring-slate-200">
             {t('chatWelcome')}
           </div>
         </div>
@@ -102,7 +102,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
         {messages.map((m, i) =>
           m.role === 'user' ? (
             <div key={i} className="flex justify-end gap-2">
-              <div className="max-w-[85%] whitespace-pre-line rounded-2xl rounded-tr-sm bg-sky-700 px-3.5 py-2.5 text-sm text-white">{m.text}</div>
+              <div className="max-w-[85%] whitespace-pre-line rounded-lg rounded-tr-sm bg-sky-700 px-3.5 py-2.5 text-sm text-white">{m.text}</div>
               <div className="mt-0.5 shrink-0 rounded-full bg-slate-200 p-1.5 text-slate-600">
                 <User className="h-3.5 w-3.5" />
               </div>
@@ -118,7 +118,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
                     {m.text}
                   </Alert>
                 ) : (
-                  <div className="whitespace-pre-line rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm ring-1 ring-slate-200">
+                  <div className="whitespace-pre-line rounded-lg rounded-tl-sm bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm ring-1 ring-slate-200">
                     {m.text}
                   </div>
                 )}

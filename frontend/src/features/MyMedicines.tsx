@@ -47,7 +47,7 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t('todaysDoses')}</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
+          <p className="mt-1 text-2xl font-semibold text-slate-900">
             {schedule?.doses_taken ?? 0} / {schedule?.doses_total ?? 0}
           </p>
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
@@ -56,7 +56,7 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
         </Card>
         <Card>
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t('adherence7d')}</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{adherence?.overall_percent != null ? `${adherence.overall_percent}%` : '—'}</p>
+          <p className="mt-1 text-2xl font-semibold text-slate-900">{adherence?.overall_percent != null ? `${adherence.overall_percent}%` : '—'}</p>
           <p className="mt-1 text-xs text-slate-500">{t('ft_adherenceShared')}</p>
         </Card>
       </div>
@@ -74,7 +74,7 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
                   <Pill className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="font-bold text-slate-900">
+                  <p className="font-semibold text-slate-900">
                     {m.medication_name} <span className="font-medium text-slate-600">{m.dosage}</span>
                   </p>
                   <p className="text-xs text-slate-500">

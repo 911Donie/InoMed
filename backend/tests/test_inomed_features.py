@@ -1,4 +1,4 @@
-"""Tests for InoMed modules: symptom tracker, prevention library, medicine schedule, follow-ups, multilingual chatbot."""
+"""Tests for MediBridge modules: symptom tracker, prevention library, medicine schedule, follow-ups, multilingual chatbot."""
 from datetime import datetime, timedelta, timezone
 import uuid
 

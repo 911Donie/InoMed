@@ -182,7 +182,7 @@ export const DoctorPortal: React.FC = () => {
         <Card className="mx-auto max-w-xl">
           <div className="flex items-center gap-3 text-amber-700">
             <ShieldAlert className="h-6 w-6" />
-            <h1 className="text-lg font-bold">{t('dr_verify_title')}</h1>
+            <h1 className="text-lg font-semibold">{t('dr_verify_title')}</h1>
           </div>
           <p className="mt-2 text-sm text-slate-600">
             {t('dr_verify_status')} <Badge tone="amber">{label('dr_verif_', user?.doctor_verification_status || 'pending')}</Badge>
@@ -265,7 +265,7 @@ export const DoctorPortal: React.FC = () => {
               {ehr && (
                 <div className="grid gap-6 lg:grid-cols-2">
                   <Card>
-                    <h2 className="mb-3 text-base font-bold text-slate-900">
+                    <h2 className="mb-3 text-base font-semibold text-slate-900">
                       {t('dr_patient_overview', { name: ehr.patient.full_name })}
                     </h2>
                     <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
@@ -275,13 +275,13 @@ export const DoctorPortal: React.FC = () => {
                       <p><strong>{t('dr_sex')}</strong> {ehr.patient.biological_sex}</p>
                     </div>
                     <div className="mt-3">
-                      <p className="text-xs font-bold text-rose-700">{t('dr_allergies')}</p>
+                      <p className="text-xs font-semibold text-rose-700">{t('dr_allergies')}</p>
                       <p className="text-xs text-slate-700">
                         {ehr.allergies.map((a) => `${a.allergen} (${a.reaction})`).join(', ') || t('dr_none_recorded')}
                       </p>
                     </div>
                     <div className="mt-3">
-                      <p className="text-xs font-bold text-slate-800">{t('dr_active_diagnoses')}</p>
+                      <p className="text-xs font-semibold text-slate-800">{t('dr_active_diagnoses')}</p>
                       <ul className="mt-1 list-disc pl-4 text-xs text-slate-700">
                         {ehr.diagnoses.map((d) => (
                           <li key={d.id}>{d.condition_name} ({d.icd10_code || t('dr_uncoded')}) — {d.diagnosed_date}</li>
@@ -291,7 +291,7 @@ export const DoctorPortal: React.FC = () => {
                   </Card>
 
                   <Card>
-                    <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_vitals_title')}</h2>
+                    <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_vitals_title')}</h2>
                     {vitalChartData.length > 0 && !lowBandwidth ? (
                       <div className="h-56 w-full">
                         <ResponsiveContainer width="100%" height="100%">
@@ -301,8 +301,8 @@ export const DoctorPortal: React.FC = () => {
                             <YAxis tick={{ fontSize: 11 }} />
                             <Tooltip />
                             <Legend />
-                            <Line type="monotone" dataKey="systolic" name={t('dr_systolic_bp')} stroke="#0369a1" strokeWidth={2} />
-                            <Line type="monotone" dataKey="glucose" name={t('dr_glucose')} stroke="#d97706" strokeWidth={2} />
+                            <Line type="monotone" dataKey="systolic" name={t('dr_systolic_bp')} stroke="#285569" strokeWidth={2} />
+                            <Line type="monotone" dataKey="glucose" name={t('dr_glucose')} stroke="#ad8235" strokeWidth={2} />
                           </LineChart>
                         </ResponsiveContainer>
                       </div>
@@ -328,7 +328,7 @@ export const DoctorPortal: React.FC = () => {
                 <div className="grid gap-6 lg:grid-cols-3">
                   {/* Author Clinical Note / Consultation / Diagnosis */}
                   <Card>
-                    <h3 className="mb-3 text-sm font-bold text-slate-900">{t('dr_add_record_title')}</h3>
+                    <h3 className="mb-3 text-sm font-semibold text-slate-900">{t('dr_add_record_title')}</h3>
                     <form
                       className="space-y-2.5"
                       onSubmit={async (e) => {
@@ -359,7 +359,7 @@ export const DoctorPortal: React.FC = () => {
                     </form>
 
                     <hr className="my-4 border-slate-200" />
-                    <h3 className="mb-2 text-sm font-bold text-slate-900">{t('dr_add_consult_title')}</h3>
+                    <h3 className="mb-2 text-sm font-semibold text-slate-900">{t('dr_add_consult_title')}</h3>
                     <form
                       className="space-y-2"
                       onSubmit={async (e) => {
@@ -395,13 +395,13 @@ export const DoctorPortal: React.FC = () => {
                   {/* Records, Correction Requests, Document Upload & Audit */}
                   <div className="space-y-4 lg:col-span-2">
                     <Card>
-                      <h3 className="mb-3 text-base font-bold text-slate-900">{t('dr_records_title')}</h3>
+                      <h3 className="mb-3 text-base font-semibold text-slate-900">{t('dr_records_title')}</h3>
                       <div className="space-y-3">
                         {ehr.medical_records.map((rec) => (
                           <div key={rec.id} className="rounded-lg border border-slate-200 p-3 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
-                                <p className="text-sm font-bold text-slate-900">{rec.title}</p>
+                                <p className="text-sm font-semibold text-slate-900">{rec.title}</p>
                                 <p className="text-slate-500">
                                   {t('dr_record_meta', {
                                     author: drName(rec.creator_doctor_name),
@@ -440,7 +440,7 @@ export const DoctorPortal: React.FC = () => {
                     </Card>
 
                     <Card>
-                      <h3 className="mb-2 text-sm font-bold text-slate-900">{t('dr_upload_title')}</h3>
+                      <h3 className="mb-2 text-sm font-semibold text-slate-900">{t('dr_upload_title')}</h3>
                       <form
                         className="flex flex-wrap items-end gap-2"
                         onSubmit={async (e) => {
@@ -471,7 +471,7 @@ export const DoctorPortal: React.FC = () => {
                     </Card>
 
                     <Card>
-                      <h3 className="mb-2 text-sm font-bold text-slate-900">{t('dr_audit_title')}</h3>
+                      <h3 className="mb-2 text-sm font-semibold text-slate-900">{t('dr_audit_title')}</h3>
                       <div className="max-h-48 overflow-y-auto space-y-1.5 text-xs">
                         {patientAudit.map((a) => (
                           <div key={a.id} className="flex justify-between border-b border-slate-100 py-1">
@@ -496,7 +496,7 @@ export const DoctorPortal: React.FC = () => {
             ehr ? (
               <div className="grid gap-6 lg:grid-cols-3">
                 <Card>
-                  <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_rx_create_title')}</h2>
+                  <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_rx_create_title')}</h2>
                   <form
                     className="space-y-2.5"
                     onSubmit={async (e) => {
@@ -574,7 +574,7 @@ export const DoctorPortal: React.FC = () => {
                     <Card key={rx.id}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <p className="font-bold text-slate-900">
+                          <p className="font-semibold text-slate-900">
                             {rx.diagnosis_reference || t('dr_prescription')} — v{rx.version_number}
                           </p>
                           <p className="text-xs text-slate-500">
@@ -614,7 +614,7 @@ export const DoctorPortal: React.FC = () => {
 
                   {amendRxId && (
                     <Card className="border-amber-300 bg-amber-50/40">
-                      <h3 className="mb-2 text-sm font-bold text-slate-900">{t('dr_amend_rx_title')}</h3>
+                      <h3 className="mb-2 text-sm font-semibold text-slate-900">{t('dr_amend_rx_title')}</h3>
                       <form
                         className="space-y-2.5"
                         onSubmit={async (e) => {
@@ -683,7 +683,7 @@ export const DoctorPortal: React.FC = () => {
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card>
                   <div className="mb-3 flex items-center justify-between">
-                    <h2 className="text-base font-bold text-slate-900">{t('dr_ai_summary_title')}</h2>
+                    <h2 className="text-base font-semibold text-slate-900">{t('dr_ai_summary_title')}</h2>
                     <Badge tone={aiSummary?.clinician_reviewed ? 'green' : 'amber'}>
                       {aiSummary?.clinician_reviewed ? t('dr_clinician_reviewed') : t('dr_awaiting_review')}
                     </Badge>
@@ -691,20 +691,20 @@ export const DoctorPortal: React.FC = () => {
                   {aiSummary && (
                     <div className="space-y-3 text-xs text-slate-700">
                       <div>
-                        <p className="font-bold text-slate-900">{t('dr_ai_diagnoses')}</p>
+                        <p className="font-semibold text-slate-900">{t('dr_ai_diagnoses')}</p>
                         {aiSummary.previous_diagnoses.map((d: any, i: number) => (
                           <p key={i}>• {d.condition} ({d.date}) — <em>{d.source}</em></p>
                         ))}
                       </div>
                       <div>
-                        <p className="font-bold text-slate-900">{t('dr_abnormal_labs')}</p>
+                        <p className="font-semibold text-slate-900">{t('dr_abnormal_labs')}</p>
                         {aiSummary.abnormal_test_results.map((l: any, i: number) => (
                           <p key={i}>• {l.test_name}: {l.result} ({l.date}) — <em>{l.source}</em></p>
                         ))}
                       </div>
                       {aiSummary.data_completeness_gaps?.length > 0 && (
                         <div className="rounded bg-slate-100 p-2">
-                          <p className="font-bold">{t('dr_missing_fields')}</p>
+                          <p className="font-semibold">{t('dr_missing_fields')}</p>
                           <p>{aiSummary.data_completeness_gaps.join(', ')}</p>
                         </div>
                       )}
@@ -725,18 +725,18 @@ export const DoctorPortal: React.FC = () => {
                 </Card>
 
                 <Card>
-                  <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_risk_title')}</h2>
+                  <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_risk_title')}</h2>
                   <div className="space-y-2.5 text-xs">
                     {(riskData?.indicators || []).map((ind, idx) => (
                       <div key={idx} className="rounded-lg border border-slate-200 p-2.5">
-                        <p className="font-bold text-slate-900">{ind.indicator}: {ind.observed_measurement}</p>
+                        <p className="font-semibold text-slate-900">{ind.indicator}: {ind.observed_measurement}</p>
                         <p className="text-slate-600">{ind.historical_trend}</p>
                         <p className="text-sky-800">{ind.recommended_next_step}</p>
                       </div>
                     ))}
                   </div>
                   <hr className="my-3 border-slate-200" />
-                  <h3 className="mb-2 text-xs font-bold uppercase text-slate-500">{t('dr_suggested_preventive')}</h3>
+                  <h3 className="mb-2 text-xs font-semibold uppercase text-slate-500">{t('dr_suggested_preventive')}</h3>
                   <div className="space-y-2">
                     {(preventiveData?.suggested_items || []).map((s: any, idx: number) => (
                       <div key={idx} className="flex items-center justify-between rounded border border-slate-200 p-2 text-xs">
@@ -777,7 +777,7 @@ export const DoctorPortal: React.FC = () => {
               <Card>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">{t('followUp')}</h2>
+                    <h2 className="text-base font-semibold text-slate-900">{t('followUp')}</h2>
                     <p className="text-xs text-slate-600">
                       {t('dr_followup_desc', { name: ehr?.patient.full_name || t('dr_the_active_patient') })}
                     </p>
@@ -801,13 +801,13 @@ export const DoctorPortal: React.FC = () => {
               </Card>
             )}
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_appt_schedule_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_appt_schedule_title')}</h2>
               <div className="space-y-2.5">
                 {appointments.length === 0 && <p className="text-sm text-slate-500">{t('dr_no_appts')}</p>}
                 {(appointments as AppointmentRow[]).map((a) => (
                   <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold">{a.patient_name}</p>
+                      <p className="font-semibold">{a.patient_name}</p>
                       <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString(locale)} • {label('dr_appt_type_', a.appointment_type)} • {a.reason}</p>
                       <AppointmentMeta appt={a} />
                       {a.status === 'scheduled' && a.appointment_type === 'teleconsultation' && (
@@ -846,11 +846,11 @@ export const DoctorPortal: React.FC = () => {
           element={
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
-                <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_comms_title')}</h2>
+                <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_comms_title')}</h2>
                 <div className="space-y-2.5">
                   {messages.map((m) => (
                     <div key={m.id} className="rounded-lg border border-slate-200 p-3 text-xs">
-                      <p className="font-bold text-slate-900">{m.subject}</p>
+                      <p className="font-semibold text-slate-900">{m.subject}</p>
                       <p className="text-slate-500">{m.sender_name} → {m.recipient_name}</p>
                       <p className="mt-1 text-slate-700">{m.body}</p>
                     </div>
@@ -858,7 +858,7 @@ export const DoctorPortal: React.FC = () => {
                 </div>
               </Card>
               <Card>
-                <h3 className="mb-3 text-sm font-bold text-slate-900">{t('dr_message_patient_title')}</h3>
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">{t('dr_message_patient_title')}</h3>
                 <form
                   className="space-y-2.5"
                   onSubmit={async (e) => {
@@ -888,7 +888,7 @@ export const DoctorPortal: React.FC = () => {
           path="availability"
           element={
             <Card className="max-w-lg">
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_avail_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_avail_title')}</h2>
               <div className="space-y-3">
                 <Input label={t('dr_monday_slots')} value={availMonday} onChange={(e) => setAvailMonday(e.target.value)} />
                 <label className="flex items-center gap-2 text-sm">

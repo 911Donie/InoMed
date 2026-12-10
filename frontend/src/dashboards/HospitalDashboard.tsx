@@ -79,11 +79,11 @@ export const HospitalPortal: React.FC = () => {
           element={
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
-                <h2 className="mb-3 text-base font-bold text-slate-900">{t('hs_departments_title')}</h2>
+                <h2 className="mb-3 text-base font-semibold text-slate-900">{t('hs_departments_title')}</h2>
                 <div className="space-y-2.5">
                   {departments.map((d) => (
                     <div key={d.id} className="rounded-lg border border-slate-200 p-3 text-sm">
-                      <p className="font-bold text-slate-900">{d.name}</p>
+                      <p className="font-semibold text-slate-900">{d.name}</p>
                       <p className="text-xs text-slate-600">{d.description}</p>
                       {d.head_doctor_name && <p className="mt-1 text-xs text-teal-700">{t('hs_dept_lead', { name: d.head_doctor_name })}</p>}
                     </div>
@@ -91,7 +91,7 @@ export const HospitalPortal: React.FC = () => {
                 </div>
               </Card>
               <Card>
-                <h3 className="mb-3 text-sm font-bold text-slate-900">{t('hs_add_department')}</h3>
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">{t('hs_add_department')}</h3>
                 <form
                   className="space-y-2.5"
                   onSubmit={async (e) => {
@@ -116,12 +116,12 @@ export const HospitalPortal: React.FC = () => {
           path="doctors"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('hs_doctors_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('hs_doctors_title')}</h2>
               <div className="space-y-2.5">
                 {doctors.map((d) => (
                   <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                     <div>
-                      <p className="font-bold">{d.full_name} — {d.specialisation}</p>
+                      <p className="font-semibold">{d.full_name} — {d.specialisation}</p>
                       <p className="text-xs text-slate-600">{t('hs_license')}: {d.medical_license_number} • {d.email}</p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -153,13 +153,13 @@ export const HospitalPortal: React.FC = () => {
           path="admissions"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('hs_admissions_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('hs_admissions_title')}</h2>
               <div className="space-y-3">
                 {admissions.length === 0 && <p className="text-sm text-slate-500">{t('hs_no_admissions')}</p>}
                 {admissions.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                     <div>
-                      <p className="font-bold">{a.patient_name} ({a.mrn})</p>
+                      <p className="font-semibold">{a.patient_name} ({a.mrn})</p>
                       <p className="text-xs text-slate-600">{a.ward_bed || t('hs_general_ward')} • {a.admission_reason}</p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -189,12 +189,12 @@ export const HospitalPortal: React.FC = () => {
           path="appointments"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">{t('hs_appointments_title')}</h2>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('hs_appointments_title')}</h2>
               <div className="space-y-2.5">
                 {appointments.map((a) => (
                   <div key={a.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
                     <div>
-                      <p className="font-bold text-slate-900">{t('hs_patient_with_doctor', { patient: a.patient_name, doctor: drName(a.doctor_name) })}</p>
+                      <p className="font-semibold text-slate-900">{t('hs_patient_with_doctor', { patient: a.patient_name, doctor: drName(a.doctor_name) })}</p>
                       <p className="text-slate-500">{new Date(a.scheduled_start).toLocaleString(locale)} • {label('hs_atype_', a.appointment_type)}</p>
                     </div>
                     <Badge tone="blue">{label('hs_appt_', a.status)}</Badge>

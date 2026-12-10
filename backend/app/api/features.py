@@ -1,4 +1,4 @@
-"""InoMed modules: symptom tracker with doctor alerts, doctor-approved disease prevention library,
+"""MediBridge modules: symptom tracker with doctor alerts, doctor-approved disease prevention library,
 medicine schedule & adherence, and necessity-based doctor follow-ups with Google Meet."""
 from datetime import date, datetime, timedelta, timezone
 import re
@@ -37,7 +37,7 @@ from app.security.permissions import (
 from app.services.audit import log_audit_event
 from app.services.meetings import google_meet_configured, provision_meeting
 
-router = APIRouter(tags=["InoMed: Symptoms, Prevention, Medicines & Follow-ups"])
+router = APIRouter(tags=["MediBridge: Symptoms, Prevention, Medicines & Follow-ups"])
 
 SLOTS = ["morning", "afternoon", "evening", "night"]
 

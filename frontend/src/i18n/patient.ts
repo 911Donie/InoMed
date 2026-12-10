@@ -72,9 +72,9 @@ export const patientStrings: Dictionary = {
   // Printed prescription
   pt_print_rx_title: { en: 'Prescription v{version}', ta: 'மருந்துச்சீட்டு v{version}', hi: 'पर्चा v{version}' },
   pt_print_rx_heading: {
-    en: 'InoMed — Digital Prescription',
-    ta: 'InoMed — டிஜிட்டல் மருந்துச்சீட்டு',
-    hi: 'InoMed — डिजिटल पर्चा',
+    en: 'MediBridge — Digital Prescription',
+    ta: 'MediBridge — டிஜிட்டல் மருந்துச்சீட்டு',
+    hi: 'MediBridge — डिजिटल पर्चा',
   },
   pt_patient: { en: 'Patient', ta: 'நோயாளி', hi: 'मरीज़' },
   pt_prescriber: { en: 'Prescriber', ta: 'பரிந்துரைத்தவர்', hi: 'पर्चा लिखने वाले' },

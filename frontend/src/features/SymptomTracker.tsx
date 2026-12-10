@@ -65,7 +65,7 @@ export const SymptomTracker: React.FC = () => {
         <Card>
           <div className="mb-1 flex items-center gap-2">
             <Stethoscope className="h-5 w-5 text-sky-700" />
-            <h2 className="text-base font-bold text-slate-900">{t('logSymptom')}</h2>
+            <h2 className="text-base font-semibold text-slate-900">{t('logSymptom')}</h2>
           </div>
           <p className="mb-4 text-xs text-slate-600">{t('symptomIntro')}</p>
           <form className="space-y-3" onSubmit={submit}>
@@ -159,14 +159,14 @@ export const SymptomTracker: React.FC = () => {
       </div>
 
       <Card className="lg:col-span-3">
-        <h2 className="mb-3 text-base font-bold text-slate-900">{t('symptomHistory')}</h2>
+        <h2 className="mb-3 text-base font-semibold text-slate-900">{t('symptomHistory')}</h2>
         {logs.length === 0 && <p className="text-sm text-slate-500">—</p>}
         <ol className="space-y-2.5">
           {logs.map((l) => (
             <li key={l.id} className="rounded-lg border border-slate-200 p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold text-slate-900">{l.symptom}</span>
+                  <span className="font-semibold text-slate-900">{l.symptom}</span>
                   <TriageBadge level={l.triage_level} />
                   <Badge tone={l.status === 'open' ? 'amber' : l.status === 'acknowledged' ? 'blue' : 'neutral'}>{t(`status_${l.status}`)}</Badge>
                 </div>

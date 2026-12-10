@@ -174,7 +174,7 @@ class OpenAICompatibleProvider(LLMProvider):
     ) -> str:
         sources_text = "\n".join(f"- {s['title']} ({s['citation']}): {s['excerpt']}" for s in retrieved_sources)
         system_prompt = (
-            "You are UnifiedCare AI, an educational healthcare assistant. Never diagnose diseases, "
+            "You are the MediBridge assistant, an educational healthcare assistant. Never diagnose diseases, "
             "never prescribe or alter medication dosages, never fabricate facts, cite provided sources only, "
             "and communicate uncertainty clearly."
         )
@@ -785,7 +785,7 @@ def answer_healthcare_assistant(
                     "provider": "record_lookup",
                     "emergency_escalated": False,
                     "prompt_injection_blocked": False,
-                    "sources": [{"title": "Your InoMed health record", "citation": "Doctor-signed EHR entries"}],
+                    "sources": [{"title": "Your MediBridge health record", "citation": "Doctor-signed EHR entries"}],
                     "suggested_actions": [{"label": "Open", "route": route}, *suggested_actions],
                     "disclaimer": disclaimer,
                 }

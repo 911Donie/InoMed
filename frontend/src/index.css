@@ -3,8 +3,17 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: #f5f7f8;
+    color: #1b2129;
+  }
+
   :focus-visible {
-    outline: 3px solid #0284c7;
+    outline: 2px solid #33677d;
     outline-offset: 2px;
   }
 
@@ -29,4 +38,3 @@
     transition-duration: 0.001ms !important;
   }
 }
-

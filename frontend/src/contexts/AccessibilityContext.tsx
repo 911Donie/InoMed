@@ -10,7 +10,7 @@ export const LANGUAGES: { code: Language; label: string; native: string }[] = [
 ];
 
 const CORE_TRANSLATIONS: Record<string, Entry> = {
-  appTitle: { en: 'InoMed', ta: 'இனோமெட்', hi: 'इनोमेड' },
+  appTitle: { en: 'MediBridge', ta: 'மெடிபிரிட்ஜ்', hi: 'मेडीब्रिज' },
   tagline: {
     en: 'Unified patient–doctor portal for records, prevention & follow-ups',
     ta: 'பதிவுகள், தடுப்பு மற்றும் பின்தொடர்தலுக்கான ஒருங்கிணைந்த நோயாளி–மருத்துவர் தளம்',
@@ -52,7 +52,7 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
   },
   language: { en: 'Language', ta: 'மொழி', hi: 'भाषा' },
 
-  // InoMed modules
+  // MediBridge modules
   myMedicines: { en: 'My Medicines', ta: 'என் மருந்துகள்', hi: 'मेरी दवाइयाँ' },
   symptomTracker: { en: 'Symptom Tracker', ta: 'அறிகுறி கண்காணிப்பு', hi: 'लक्षण ट्रैकर' },
   preventionLibrary: { en: 'Disease Prevention', ta: 'நோய் தடுப்பு', hi: 'रोग से बचाव' },
@@ -67,9 +67,9 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
   approvedBy: { en: 'Approved by', ta: 'அங்கீகரித்தவர்', hi: 'स्वीकृतकर्ता' },
   searchDiseases: { en: 'Search a disease (e.g. cold, dengue)', ta: 'நோயைத் தேடுக (எ.கா. சளி, டெங்கு)', hi: 'बीमारी खोजें (जैसे सर्दी, डेंगू)' },
   preventionIntro: {
-    en: 'Only guidance reviewed and approved by a verified InoMed doctor is shown here.',
-    ta: 'சரிபார்க்கப்பட்ட இனோமெட் மருத்துவர் அங்கீகரித்த வழிகாட்டுதல் மட்டுமே இங்கே காட்டப்படும்.',
-    hi: 'यहाँ केवल सत्यापित इनोमेड डॉक्टर द्वारा जाँची और स्वीकृत जानकारी दिखाई जाती है।',
+    en: 'Only guidance reviewed and approved by a verified MediBridge doctor is shown here.',
+    ta: 'சரிபார்க்கப்பட்ட மெடிபிரிட்ஜ் மருத்துவர் அங்கீகரித்த வழிகாட்டுதல் மட்டுமே இங்கே காட்டப்படும்.',
+    hi: 'यहाँ केवल सत्यापित मेडीब्रिज डॉक्टर द्वारा जाँची और स्वीकृत जानकारी दिखाई जाती है।',
   },
   all: { en: 'All', ta: 'அனைத்தும்', hi: 'सभी' },
   cat_infectious: { en: 'Infectious', ta: 'தொற்று', hi: 'संक्रामक' },
@@ -89,9 +89,9 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
   doctorAlerted: { en: 'Doctor alerted', ta: 'மருத்துவருக்குத் தெரிவிக்கப்பட்டது', hi: 'डॉक्टर को सूचित किया' },
   whyThisLevel: { en: 'Why this level', ta: 'இந்த நிலைக்கான காரணம்', hi: 'यह स्तर क्यों' },
   symptomIntro: {
-    en: 'Track how you feel. InoMed checks each entry for warning signs and alerts your doctor when it needs attention.',
-    ta: 'உங்கள் உடல்நிலையைப் பதிவு செய்யுங்கள். எச்சரிக்கை அறிகுறிகள் இருந்தால் இனோமெட் உங்கள் மருத்துவருக்குத் தெரிவிக்கும்.',
-    hi: 'अपनी तबीयत दर्ज करें। चेतावनी संकेत मिलने पर इनोमेड आपके डॉक्टर को सूचित करता है।',
+    en: 'Track how you feel. MediBridge checks each entry for warning signs and alerts your doctor when it needs attention.',
+    ta: 'உங்கள் உடல்நிலையைப் பதிவு செய்யுங்கள். எச்சரிக்கை அறிகுறிகள் இருந்தால் மெடிபிரிட்ஜ் உங்கள் மருத்துவருக்குத் தெரிவிக்கும்.',
+    hi: 'अपनी तबीयत दर्ज करें। चेतावनी संकेत मिलने पर मेडीब्रिज आपके डॉक्टर को सूचित करता है।',
   },
   level_routine: { en: 'Routine', ta: 'சாதாரணம்', hi: 'सामान्य' },
   level_attention: { en: 'Needs attention', ta: 'கவனம் தேவை', hi: 'ध्यान ज़रूरी' },

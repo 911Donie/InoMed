@@ -30,7 +30,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     version="1.0.0",
-    description="InoMed — unified patient-doctor portal: EHR, prescriptions, prevention, symptom tracking & follow-ups",
+    description="MediBridge — unified patient-doctor portal: EHR, prescriptions, prevention, symptom tracking & follow-ups",
     openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
     docs_url=f"{settings.API_V1_PREFIX}/docs",
     lifespan=lifespan,

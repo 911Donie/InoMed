@@ -236,7 +236,7 @@ export interface RiskIndicator {
 }
 
 
-// ---------------- InoMed modules ----------------
+// ---------------- MediBridge modules ----------------
 
 export type Localised<T = string> = Partial<Record<'en' | 'ta' | 'hi', T>>;
 export type TriageLevel = 'routine' | 'attention' | 'urgent' | 'emergency';

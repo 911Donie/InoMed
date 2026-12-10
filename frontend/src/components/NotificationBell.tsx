@@ -63,7 +63,7 @@ export const NotificationBell: React.FC = () => {
       >
         <Bell className="h-3.5 w-3.5" />
         {unread > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">
+          <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-rose-600 px-1 text-center text-[10px] font-semibold leading-[18px] text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -72,7 +72,7 @@ export const NotificationBell: React.FC = () => {
       {open && (
         <div className="absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-            <p className="text-sm font-bold text-slate-900">{t('notifications')}</p>
+            <p className="text-sm font-semibold text-slate-900">{t('notifications')}</p>
             {unread > 0 && (
               <button
                 type="button"

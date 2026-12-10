@@ -1,4 +1,4 @@
-"""InoMed feature models: symptom tracking, doctor-approved disease prevention guides, medication adherence."""
+"""MediBridge feature models: symptom tracking, doctor-approved disease prevention guides, medication adherence."""
 from datetime import date, datetime
 import uuid
 

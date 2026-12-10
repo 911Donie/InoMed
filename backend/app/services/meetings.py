@@ -60,8 +60,8 @@ def _create_google_meet(start: datetime, end: datetime) -> str | None:
     s = get_settings()
     token = _google_access_token()
     body = {
-        "summary": "InoMed teleconsultation",
-        "description": "Secure follow-up consultation. Clinical details are kept inside InoMed.",
+        "summary": "MediBridge teleconsultation",
+        "description": "Secure follow-up consultation. Clinical details are kept inside MediBridge.",
         "start": {"dateTime": start.isoformat()},
         "end": {"dateTime": end.isoformat()},
         "conferenceData": {
