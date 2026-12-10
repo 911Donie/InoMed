@@ -511,7 +511,8 @@ def seed_demo_data(db: Session) -> None:
             reason="Follow-up blood pressure and home log review (DEMO)",
             status="scheduled",
             is_follow_up=True,
-            teleconsultation_link=f"/teleconsult/session/{uuid.uuid4()}",
+            # Meet link left pending so the doctor "attach Google Meet link" flow can be demonstrated
+            teleconsultation_link=None,
             is_demo=True,
         )
     )

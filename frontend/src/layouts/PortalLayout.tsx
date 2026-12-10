@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Activity,
-  Bell,
   Eye,
-  Globe,
   LogOut,
   Menu,
   ShieldCheck,
@@ -15,6 +13,8 @@ import {
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { useAuth } from '../contexts/AuthContext';
 import { Badge, Button } from '../components/ui/Primitives';
+import { LanguageSelect } from '../components/LanguageSelect';
+import { NotificationBell } from '../components/NotificationBell';
 
 export interface NavItem {
   to: string;
@@ -28,11 +28,9 @@ export const PortalLayout: React.FC<{
   navItems: NavItem[];
   unreadNotifications?: number;
   children: React.ReactNode;
-}> = ({ portalTitle, navItems, unreadNotifications = 0, children }) => {
+}> = ({ portalTitle, navItems, children }) => {
   const { user, logout } = useAuth();
   const {
-    language,
-    setLanguage,
     lowBandwidth,
     setLowBandwidth,
     largeText,
@@ -42,6 +40,11 @@ export const PortalLayout: React.FC<{
     t,
   } = useAccessibility();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const roleLabel = (role: string) => {
+    const key = `ly_role_${role}`;
+    const text = t(key);
+    return text === key ? role : text;
+  };
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -58,7 +61,7 @@ export const PortalLayout: React.FC<{
           <span className="font-bold text-slate-900">{t('appTitle')}</span>
         </div>
         <button
-          aria-label="Toggle navigation menu"
+          aria-label={t('ly_toggle_nav')}
           onClick={() => setMobileOpen(!mobileOpen)}
           className="rounded-lg p-2 text-slate-700 hover:bg-slate-100"
         >
@@ -90,7 +93,7 @@ export const PortalLayout: React.FC<{
               </div>
             )}
 
-            <nav aria-label="Portal navigation" className="mt-5 space-y-1">
+            <nav aria-label={t('ly_portal_nav')} className="mt-5 space-y-1">
               {navItems.map((item) => (
                 <NavLink
                   key={item.to}
@@ -118,7 +121,7 @@ export const PortalLayout: React.FC<{
               <p className="truncate text-slate-500">{user?.email}</p>
               <div className="mt-1.5 flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-teal-700" />
-                <span className="uppercase tracking-wider text-slate-600">{user?.role}</span>
+                <span className="uppercase tracking-wider text-slate-600">{user ? roleLabel(user.role) : null}</span>
               </div>
             </div>
             <Button variant="outline" className="w-full" onClick={handleLogout}>
@@ -137,14 +140,7 @@ export const PortalLayout: React.FC<{
             <span className="font-semibold">{t('emergencyBanner')}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setLanguage(language === 'en' ? 'ta' : 'en')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <Globe className="h-3.5 w-3.5 text-sky-700" />
-              {language === 'en' ? 'தமிழ் (TA)' : 'English (EN)'}
-            </button>
+            <LanguageSelect />
             <button
               type="button"
               aria-pressed={lowBandwidth}
@@ -178,12 +174,7 @@ export const PortalLayout: React.FC<{
               <Eye className="h-3.5 w-3.5" />
               {t('highContrast')}
             </button>
-            {unreadNotifications > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-800">
-                <Bell className="h-3.5 w-3.5" />
-                {unreadNotifications}
-              </span>
-            )}
+            <NotificationBell />
           </div>
         </div>
 

@@ -6,10 +6,17 @@ import { PortalLayout, NavItem } from '../layouts/PortalLayout';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
 import { Alert, Badge, Button, Card, Input, StatCard } from '../components/ui/Primitives';
+import { drName } from '../features/common';
 
 export const HospitalPortal: React.FC = () => {
-  const { t } = useAccessibility();
+  const { t, language } = useAccessibility();
   const qc = useQueryClient();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+  const label = (prefix: string, v: string) => {
+    const k = prefix + v;
+    const s = t(k);
+    return s === k ? v : s;
+  };
   const [deptName, setDeptName] = useState('');
   const [deptDesc, setDeptDesc] = useState('');
 
@@ -41,16 +48,16 @@ export const HospitalPortal: React.FC = () => {
   const navItems: NavItem[] = [
     { to: '/hospital', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
     { to: '/hospital/departments', label: t('departments'), icon: <Building2 className="h-4 w-4" /> },
-    { to: '/hospital/doctors', label: 'Hospital Doctors', icon: <Stethoscope className="h-4 w-4" /> },
+    { to: '/hospital/doctors', label: t('hs_nav_doctors'), icon: <Stethoscope className="h-4 w-4" /> },
     { to: '/hospital/admissions', label: t('admissions'), icon: <BedDouble className="h-4 w-4" /> },
     { to: '/hospital/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
   ];
 
   return (
-    <PortalLayout portalTitle="Hospital Portal" navItems={navItems}>
+    <PortalLayout portalTitle={t('hs_portal_title')} navItems={navItems}>
       <div className="mb-4">
-        <Alert tone="info" title={overview?.hospital?.name || 'Hospital Institution Portal'}>
-          {overview?.access_policy_notice || 'Hospital access is restricted to patients with an active admission or explicit hospital consent.'}
+        <Alert tone="info" title={overview?.hospital?.name || t('hs_default_title')}>
+          {(language === 'en' && overview?.access_policy_notice) || t('hs_access_notice')}
         </Alert>
       </div>
 
@@ -59,10 +66,10 @@ export const HospitalPortal: React.FC = () => {
           index
           element={
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard label="Departments" value={overview?.metrics?.departments_count ?? 0} icon={<Building2 className="h-5 w-5" />} />
-              <StatCard label="Doctors" value={overview?.metrics?.doctors_count ?? 0} icon={<Stethoscope className="h-5 w-5" />} />
-              <StatCard label="Active Admissions" value={overview?.metrics?.active_admissions ?? 0} icon={<BedDouble className="h-5 w-5" />} />
-              <StatCard label="Coordinated Appointments" value={overview?.metrics?.total_appointments ?? 0} icon={<Calendar className="h-5 w-5" />} />
+              <StatCard label={t('departments')} value={overview?.metrics?.departments_count ?? 0} icon={<Building2 className="h-5 w-5" />} />
+              <StatCard label={t('hs_stat_doctors')} value={overview?.metrics?.doctors_count ?? 0} icon={<Stethoscope className="h-5 w-5" />} />
+              <StatCard label={t('hs_stat_active_admissions')} value={overview?.metrics?.active_admissions ?? 0} icon={<BedDouble className="h-5 w-5" />} />
+              <StatCard label={t('hs_stat_appointments')} value={overview?.metrics?.total_appointments ?? 0} icon={<Calendar className="h-5 w-5" />} />
             </div>
           }
         />
@@ -72,19 +79,19 @@ export const HospitalPortal: React.FC = () => {
           element={
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
-                <h2 className="mb-3 text-base font-bold text-slate-900">Hospital Departments</h2>
+                <h2 className="mb-3 text-base font-bold text-slate-900">{t('hs_departments_title')}</h2>
                 <div className="space-y-2.5">
                   {departments.map((d) => (
                     <div key={d.id} className="rounded-lg border border-slate-200 p-3 text-sm">
                       <p className="font-bold text-slate-900">{d.name}</p>
                       <p className="text-xs text-slate-600">{d.description}</p>
-                      {d.head_doctor_name && <p className="mt-1 text-xs text-teal-700">Lead: {d.head_doctor_name}</p>}
+                      {d.head_doctor_name && <p className="mt-1 text-xs text-teal-700">{t('hs_dept_lead', { name: d.head_doctor_name })}</p>}
                     </div>
                   ))}
                 </div>
               </Card>
               <Card>
-                <h3 className="mb-3 text-sm font-bold text-slate-900">Add Department</h3>
+                <h3 className="mb-3 text-sm font-bold text-slate-900">{t('hs_add_department')}</h3>
                 <form
                   className="space-y-2.5"
                   onSubmit={async (e) => {
@@ -96,9 +103,9 @@ export const HospitalPortal: React.FC = () => {
                     qc.invalidateQueries({ queryKey: ['hosp-overview'] });
                   }}
                 >
-                  <Input label="Department Name" required value={deptName} onChange={(e) => setDeptName(e.target.value)} />
-                  <Input label="Description" value={deptDesc} onChange={(e) => setDeptDesc(e.target.value)} />
-                  <Button type="submit" className="w-full">Create Department</Button>
+                  <Input label={t('hs_department_name')} required value={deptName} onChange={(e) => setDeptName(e.target.value)} />
+                  <Input label={t('hs_description')} value={deptDesc} onChange={(e) => setDeptDesc(e.target.value)} />
+                  <Button type="submit" className="w-full">{t('hs_create_department')}</Button>
                 </form>
               </Card>
             </div>
@@ -109,16 +116,16 @@ export const HospitalPortal: React.FC = () => {
           path="doctors"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">Institutional Doctors & Verification</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('hs_doctors_title')}</h2>
               <div className="space-y-2.5">
                 {doctors.map((d) => (
                   <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                     <div>
                       <p className="font-bold">{d.full_name} — {d.specialisation}</p>
-                      <p className="text-xs text-slate-600">License: {d.medical_license_number} • {d.email}</p>
+                      <p className="text-xs text-slate-600">{t('hs_license')}: {d.medical_license_number} • {d.email}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={d.verification_status === 'approved' ? 'green' : 'amber'}>{d.verification_status}</Badge>
+                      <Badge tone={d.verification_status === 'approved' ? 'green' : 'amber'}>{label('hs_vstatus_', d.verification_status)}</Badge>
                       {d.verification_status === 'pending' && (
                         <Button
                           size="sm"
@@ -131,7 +138,7 @@ export const HospitalPortal: React.FC = () => {
                             qc.invalidateQueries({ queryKey: ['hosp-doctors'] });
                           }}
                         >
-                          Verify Doctor
+                          {t('hs_verify_doctor')}
                         </Button>
                       )}
                     </div>
@@ -146,28 +153,28 @@ export const HospitalPortal: React.FC = () => {
           path="admissions"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">Patient Admissions & Discharge Workflows</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('hs_admissions_title')}</h2>
               <div className="space-y-3">
-                {admissions.length === 0 && <p className="text-sm text-slate-500">No active inpatient admissions recorded.</p>}
+                {admissions.length === 0 && <p className="text-sm text-slate-500">{t('hs_no_admissions')}</p>}
                 {admissions.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                     <div>
                       <p className="font-bold">{a.patient_name} ({a.mrn})</p>
-                      <p className="text-xs text-slate-600">{a.ward_bed || 'General Ward'} • {a.admission_reason}</p>
+                      <p className="text-xs text-slate-600">{a.ward_bed || t('hs_general_ward')} • {a.admission_reason}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={a.status === 'admitted' ? 'blue' : 'green'}>{a.status}</Badge>
+                      <Badge tone={a.status === 'admitted' ? 'blue' : 'green'}>{label('hs_adm_', a.status)}</Badge>
                       {a.status === 'admitted' && (
                         <Button
                           size="sm"
                           onClick={async () => {
-                            const summary = window.prompt('Enter discharge summary:');
+                            const summary = window.prompt(t('hs_discharge_prompt'));
                             if (!summary) return;
                             await api.post(`/hospital/admissions/${a.id}/discharge`, { discharge_summary: summary });
                             qc.invalidateQueries({ queryKey: ['hosp-admissions'] });
                           }}
                         >
-                          Discharge
+                          {t('hs_discharge')}
                         </Button>
                       )}
                     </div>
@@ -182,15 +189,15 @@ export const HospitalPortal: React.FC = () => {
           path="appointments"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">Hospital Appointment Coordination</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('hs_appointments_title')}</h2>
               <div className="space-y-2.5">
                 {appointments.map((a) => (
                   <div key={a.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
                     <div>
-                      <p className="font-bold text-slate-900">{a.patient_name} with Dr. {a.doctor_name}</p>
-                      <p className="text-slate-500">{new Date(a.scheduled_start).toLocaleString()} • {a.appointment_type}</p>
+                      <p className="font-bold text-slate-900">{t('hs_patient_with_doctor', { patient: a.patient_name, doctor: drName(a.doctor_name) })}</p>
+                      <p className="text-slate-500">{new Date(a.scheduled_start).toLocaleString(locale)} • {label('hs_atype_', a.appointment_type)}</p>
                     </div>
-                    <Badge tone="blue">{a.status}</Badge>
+                    <Badge tone="blue">{label('hs_appt_', a.status)}</Badge>
                   </div>
                 ))}
               </div>

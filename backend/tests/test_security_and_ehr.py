@@ -327,7 +327,11 @@ def test_appointments_reminders_and_consent_revocation(client, db_session):
         },
     )
     assert appt.status_code == 201
-    assert appt.json()["teleconsultation_link"].startswith("/teleconsult/session/")
+    # Without Google credentials configured, the Meet link is left for the doctor to attach (no fake links)
+    assert appt.json()["teleconsultation_link"] is None
+    listed = client.get("/api/v1/appointments", headers=pat1_headers).json()
+    booked = next(a for a in listed if a["id"] == appt.json()["id"])
+    assert booked["meeting_link_pending"] is True
 
     rem = client.post(
         "/api/v1/reminders",

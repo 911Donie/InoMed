@@ -1,22 +1,23 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, Globe, Lock, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
+import { Activity, Lock, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { roleHomePath, useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { Alert, Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
+import { LanguageSelect } from '../components/LanguageSelect';
 
 const DEMO_ACCOUNTS = [
-  { label: 'Patient (DEMO)', email: 'patient.demo@unifiedcare.example', role: 'patient' },
-  { label: 'Verified Doctor (DEMO)', email: 'doctor.verified@unifiedcare.example', role: 'doctor' },
-  { label: 'Unverified Doctor (DEMO)', email: 'doctor.unverified@unifiedcare.example', role: 'doctor' },
-  { label: 'Hospital Admin (DEMO)', email: 'hospital.demo@unifiedcare.example', role: 'hospital_admin' },
-  { label: 'System Admin (DEMO)', email: 'admin.demo@unifiedcare.example', role: 'admin' },
+  { labelKey: 'au_demo_patient', email: 'patient.demo@unifiedcare.example', role: 'patient' },
+  { labelKey: 'au_demo_doctor_verified', email: 'doctor.verified@unifiedcare.example', role: 'doctor' },
+  { labelKey: 'au_demo_doctor_unverified', email: 'doctor.unverified@unifiedcare.example', role: 'doctor' },
+  { labelKey: 'au_demo_hospital_admin', email: 'hospital.demo@unifiedcare.example', role: 'hospital_admin' },
+  { labelKey: 'au_demo_system_admin', email: 'admin.demo@unifiedcare.example', role: 'admin' },
 ];
 
 export const AuthPage: React.FC = () => {
   const { login, verifyMfa } = useAuth();
-  const { language, setLanguage, t } = useAccessibility();
+  const { language, t } = useAccessibility();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
@@ -55,12 +56,12 @@ export const AuthPage: React.FC = () => {
       const res = await login(email, password);
       if (res.mfa_required && res.mfa_token) {
         setMfaToken(res.mfa_token);
-        setInfo('Multi-factor authentication is enabled. Enter the 6-digit authenticator code.');
+        setInfo(t('au_mfa_prompt'));
       } else if (res.user) {
         navigate(roleHomePath(res.user.role));
       }
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Login failed. Verify your credentials.');
+      setError(err.response?.data?.detail || t('au_err_login'));
     } finally {
       setSubmitting(false);
     }
@@ -75,7 +76,7 @@ export const AuthPage: React.FC = () => {
       const res = await verifyMfa(mfaToken, mfaCode);
       if (res.user) navigate(roleHomePath(res.user.role));
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Invalid MFA code.');
+      setError(err.response?.data?.detail || t('au_err_mfa'));
     } finally {
       setSubmitting(false);
     }
@@ -123,10 +124,10 @@ export const AuthPage: React.FC = () => {
           hospital_email: email,
         });
       }
-      setInfo('Registration successful. You may now sign in.');
+      setInfo(t('au_register_success'));
       setMode('login');
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Registration failed.');
+      setError(err.response?.data?.detail || t('au_err_register'));
     } finally {
       setSubmitting(false);
     }
@@ -139,12 +140,12 @@ export const AuthPage: React.FC = () => {
       const res = await api.post('/auth/password-reset/request', { email });
       setInfo(
         res.data.dev_reset_token
-          ? `Development reset token issued: ${res.data.dev_reset_token}`
+          ? `${t('au_dev_token_issued')}: ${res.data.dev_reset_token}`
           : res.data.message
       );
       if (res.data.dev_reset_token) setResetToken(res.data.dev_reset_token);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Could not request reset.');
+      setError(err.response?.data?.detail || t('au_err_reset_request'));
     }
   };
 
@@ -153,10 +154,10 @@ export const AuthPage: React.FC = () => {
     setError(null);
     try {
       await api.post('/auth/password-reset/confirm', { token: resetToken, new_password: newPassword });
-      setInfo('Password updated. Please sign in.');
+      setInfo(t('au_password_updated'));
       setMode('login');
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Reset failed.');
+      setError(err.response?.data?.detail || t('au_err_reset'));
     }
   };
 
@@ -173,14 +174,7 @@ export const AuthPage: React.FC = () => {
               <p className="text-xs text-slate-600">{t('tagline')}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setLanguage(language === 'en' ? 'ta' : 'en')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-          >
-            <Globe className="h-4 w-4 text-sky-700" />
-            {language === 'en' ? 'தமிழ் (Tamil)' : 'English'}
-          </button>
+          <LanguageSelect className="shadow-sm" />
         </div>
 
         <div className="grid gap-6 lg:grid-cols-12">
@@ -188,13 +182,13 @@ export const AuthPage: React.FC = () => {
           <Card className="lg:col-span-7">
             <div className="mb-5 flex gap-2 border-b border-slate-200 pb-3">
               <Button variant={mode === 'login' ? 'primary' : 'ghost'} size="sm" onClick={() => { setMode('login'); setMfaToken(null); }}>
-                Sign In
+                {t('au_tab_signin')}
               </Button>
               <Button variant={mode === 'register' ? 'primary' : 'ghost'} size="sm" onClick={() => setMode('register')}>
-                Register Account
+                {t('au_tab_register')}
               </Button>
               <Button variant={mode === 'reset' ? 'primary' : 'ghost'} size="sm" onClick={() => setMode('reset')}>
-                Password Reset
+                {t('au_tab_reset')}
               </Button>
             </div>
 
@@ -205,7 +199,7 @@ export const AuthPage: React.FC = () => {
               <form onSubmit={handleLogin} className="space-y-4">
                 <Input
                   id="login-email"
-                  label="Email Address"
+                  label={t('au_email_address')}
                   type="email"
                   required
                   value={email}
@@ -214,7 +208,7 @@ export const AuthPage: React.FC = () => {
                 />
                 <Input
                   id="login-password"
-                  label="Password"
+                  label={t('au_password')}
                   type="password"
                   required
                   value={password}
@@ -223,7 +217,7 @@ export const AuthPage: React.FC = () => {
                 />
                 <Button type="submit" className="w-full" disabled={submitting}>
                   <Lock className="h-4 w-4" />
-                  {submitting ? 'Signing in...' : 'Secure Sign In'}
+                  {submitting ? t('au_signing_in') : t('au_secure_signin')}
                 </Button>
               </form>
             )}
@@ -232,14 +226,14 @@ export const AuthPage: React.FC = () => {
               <form onSubmit={handleMfaSubmit} className="space-y-4">
                 <Input
                   id="mfa-code"
-                  label="Authenticator 6-Digit Code"
+                  label={t('au_mfa_code_label')}
                   required
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   placeholder="123456"
                 />
                 <Button type="submit" className="w-full" disabled={submitting}>
-                  Verify MFA & Continue
+                  {t('au_verify_mfa')}
                 </Button>
               </form>
             )}
@@ -248,44 +242,44 @@ export const AuthPage: React.FC = () => {
               <form onSubmit={handleRegister} className="space-y-3.5">
                 <Select
                   id="reg-role"
-                  label="Account Type"
+                  label={t('au_account_type')}
                   value={regRole}
                   onChange={(e) => setRegRole(e.target.value as any)}
                 >
-                  <option value="patient">Patient</option>
-                  <option value="doctor">Doctor (Requires Credential Verification)</option>
-                  <option value="hospital">Hospital / Community Clinic</option>
+                  <option value="patient">{t('au_type_patient')}</option>
+                  <option value="doctor">{t('au_type_doctor')}</option>
+                  <option value="hospital">{t('au_type_hospital')}</option>
                 </Select>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Input id="reg-name" label="Full Name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-                  <Input id="reg-phone" label="Phone Number" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  <Input id="reg-name" label={t('au_full_name')} required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                  <Input id="reg-phone" label={t('au_phone')} value={phone} onChange={(e) => setPhone(e.target.value)} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Input id="reg-email" label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-                  <Input id="reg-pass" label="Password (min 8 chars)" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <Input id="reg-email" label={t('au_email')} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input id="reg-pass" label={t('au_password_min')} type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
 
                 {regRole === 'doctor' && (
                   <div className="grid gap-3 rounded-lg border border-sky-100 bg-sky-50/50 p-3 sm:grid-cols-2">
-                    <Input id="doc-lic" label="Medical License Number" required value={licenseNo} onChange={(e) => setLicenseNo(e.target.value)} />
-                    <Input id="doc-auth" label="Licensing Authority" required value={authority} onChange={(e) => setAuthority(e.target.value)} />
-                    <Input id="doc-spec" label="Specialisation" required value={specialisation} onChange={(e) => setSpecialisation(e.target.value)} />
-                    <Input id="doc-qual" label="Qualifications" required value={qualifications} onChange={(e) => setQualifications(e.target.value)} />
+                    <Input id="doc-lic" label={t('au_license_no')} required value={licenseNo} onChange={(e) => setLicenseNo(e.target.value)} />
+                    <Input id="doc-auth" label={t('au_licensing_authority')} required value={authority} onChange={(e) => setAuthority(e.target.value)} />
+                    <Input id="doc-spec" label={t('au_specialisation')} required value={specialisation} onChange={(e) => setSpecialisation(e.target.value)} />
+                    <Input id="doc-qual" label={t('au_qualifications')} required value={qualifications} onChange={(e) => setQualifications(e.target.value)} />
                   </div>
                 )}
 
                 {regRole === 'hospital' && (
                   <div className="grid gap-3 rounded-lg border border-teal-100 bg-teal-50/50 p-3 sm:grid-cols-2">
-                    <Input id="hosp-name" label="Hospital Name" required value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} />
-                    <Input id="hosp-reg" label="Registration Number" required value={hospRegNo} onChange={(e) => setHospRegNo(e.target.value)} />
-                    <Input id="hosp-addr" label="Address" required value={hospAddress} onChange={(e) => setHospAddress(e.target.value)} />
-                    <Input id="hosp-city" label="City" required value={hospCity} onChange={(e) => setHospCity(e.target.value)} />
-                    <Input id="hosp-state" label="State" required value={hospState} onChange={(e) => setHospState(e.target.value)} />
+                    <Input id="hosp-name" label={t('au_hospital_name')} required value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} />
+                    <Input id="hosp-reg" label={t('au_registration_no')} required value={hospRegNo} onChange={(e) => setHospRegNo(e.target.value)} />
+                    <Input id="hosp-addr" label={t('au_address')} required value={hospAddress} onChange={(e) => setHospAddress(e.target.value)} />
+                    <Input id="hosp-city" label={t('au_city')} required value={hospCity} onChange={(e) => setHospCity(e.target.value)} />
+                    <Input id="hosp-state" label={t('au_state')} required value={hospState} onChange={(e) => setHospState(e.target.value)} />
                   </div>
                 )}
 
                 <Button type="submit" variant="secondary" className="w-full" disabled={submitting}>
-                  Create Account
+                  {t('au_create_account')}
                 </Button>
               </form>
             )}
@@ -294,16 +288,16 @@ export const AuthPage: React.FC = () => {
               <div className="space-y-4">
                 <div className="flex gap-2 items-end">
                   <div className="flex-1">
-                    <Input id="reset-email" label="Account Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    <Input id="reset-email" label={t('au_account_email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
                   </div>
                   <Button type="button" variant="outline" onClick={handleResetRequest}>
-                    Request Token
+                    {t('au_request_token')}
                   </Button>
                 </div>
                 <form onSubmit={handleResetConfirm} className="space-y-3 border-t border-slate-200 pt-3">
-                  <Input id="reset-tok" label="Single-Use Reset Token" required value={resetToken} onChange={(e) => setResetToken(e.target.value)} />
-                  <Input id="reset-newpw" label="New Password" type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-                  <Button type="submit" className="w-full">Confirm Password Reset</Button>
+                  <Input id="reset-tok" label={t('au_reset_token')} required value={resetToken} onChange={(e) => setResetToken(e.target.value)} />
+                  <Input id="reset-newpw" label={t('au_new_password')} type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                  <Button type="submit" className="w-full">{t('au_confirm_reset')}</Button>
                 </form>
               </div>
             )}
@@ -313,11 +307,11 @@ export const AuthPage: React.FC = () => {
           <div className="space-y-4 lg:col-span-5">
             <Card>
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900">Synthetic Demo Accounts</h2>
-                <Badge tone="amber">DEMO ONLY</Badge>
+                <h2 className="text-sm font-bold text-slate-900">{t('au_demo_title')}</h2>
+                <Badge tone="amber">{t('au_demo_only')}</Badge>
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                Select any synthetic account below to explore role-isolated portals (password auto-filled for demonstration: <code className="rounded bg-slate-100 px-1">DemoPass#2026</code>).
+                {t('au_demo_intro')} <code className="rounded bg-slate-100 px-1">DemoPass#2026</code>).
               </p>
               <div className="mt-3 space-y-2">
                 {DEMO_ACCOUNTS.map((acc) => (
@@ -333,10 +327,10 @@ export const AuthPage: React.FC = () => {
                     className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-left text-xs hover:border-sky-400 hover:bg-sky-50/50"
                   >
                     <div>
-                      <p className="font-semibold text-slate-900">{acc.label}</p>
+                      <p className="font-semibold text-slate-900">{t(acc.labelKey)}</p>
                       <p className="text-slate-500">{acc.email}</p>
                     </div>
-                    <Badge tone="blue">{acc.role}</Badge>
+                    <Badge tone="blue">{t(`ly_role_${acc.role}`)}</Badge>
                   </button>
                 ))}
               </div>
@@ -345,12 +339,12 @@ export const AuthPage: React.FC = () => {
             <Card className="bg-slate-900 text-white">
               <div className="flex items-center gap-2 text-teal-300">
                 <ShieldCheck className="h-5 w-5" />
-                <h3 className="text-sm font-bold">Core Security Guarantees</h3>
+                <h3 className="text-sm font-bold">{t('au_security_title')}</h3>
               </div>
               <ul className="mt-2.5 space-y-1.5 text-xs text-slate-300">
-                <li className="flex items-center gap-2"><UserCheck className="h-3.5 w-3.5 text-sky-400" /> Argon2id hashing + TOTP MFA + append-only audit logs</li>
-                <li className="flex items-center gap-2"><Stethoscope className="h-3.5 w-3.5 text-teal-400" /> Immutable versioned prescriptions & records</li>
-                <li className="flex items-center gap-2"><Lock className="h-3.5 w-3.5 text-amber-300" /> Encrypted private document storage with expiring URLs</li>
+                <li className="flex items-center gap-2"><UserCheck className="h-3.5 w-3.5 text-sky-400" /> {t('au_security_hashing')}</li>
+                <li className="flex items-center gap-2"><Stethoscope className="h-3.5 w-3.5 text-teal-400" /> {t('au_security_records')}</li>
+                <li className="flex items-center gap-2"><Lock className="h-3.5 w-3.5 text-amber-300" /> {t('au_security_storage')}</li>
               </ul>
             </Card>
           </div>
