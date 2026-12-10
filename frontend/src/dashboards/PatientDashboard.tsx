@@ -49,6 +49,13 @@ export const PatientPortal: React.FC = () => {
   const { user, refreshProfile } = useAuth();
   const { t, language, lowBandwidth } = useAccessibility();
   const qc = useQueryClient();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+  /** Translates an API enum value via `prefix + value`; falls back to the raw value when no key exists. */
+  const label = (prefix: string, v: string) => {
+    const k = prefix + v;
+    const s = t(k);
+    return s === k ? v : s;
+  };
 
   const { data: ehr, isLoading, error } = useQuery<PatientEHR>({
     queryKey: ['patient-ehr-me'],
@@ -165,7 +172,7 @@ export const PatientPortal: React.FC = () => {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      setFeedbackMsg(err.response?.data?.detail || 'Download failed.');
+      setFeedbackMsg(err.response?.data?.detail || t('pt_download_failed'));
     }
   };
 
@@ -179,12 +186,12 @@ export const PatientPortal: React.FC = () => {
     fd.append('file', uploadFile);
     try {
       await api.post('/documents/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setFeedbackMsg('Document encrypted and uploaded as patient-submitted record.');
+      setFeedbackMsg(t('pt_upload_success'));
       setUploadTitle('');
       setUploadFile(null);
       qc.invalidateQueries({ queryKey: ['patient-ehr-me'] });
     } catch (err: any) {
-      setFeedbackMsg(err.response?.data?.detail || 'Upload rejected.');
+      setFeedbackMsg(err.response?.data?.detail || t('pt_upload_rejected'));
     }
   };
 
@@ -202,11 +209,11 @@ export const PatientPortal: React.FC = () => {
         appointment_type: apptType,
         reason: apptReason,
       });
-      setFeedbackMsg('Appointment scheduled successfully.');
+      setFeedbackMsg(t('pt_appt_booked'));
       setApptReason('');
       qc.invalidateQueries({ queryKey: ['appointments'] });
     } catch (err: any) {
-      setFeedbackMsg(err.response?.data?.detail || 'Could not schedule appointment.');
+      setFeedbackMsg(err.response?.data?.detail || t('pt_appt_book_failed'));
     }
   };
 
@@ -224,11 +231,11 @@ export const PatientPortal: React.FC = () => {
       setVitalSbp('');
       setVitalDbp('');
       setVitalGlu('');
-      setFeedbackMsg('Home vitals recorded.');
+      setFeedbackMsg(t('pt_vitals_recorded'));
       qc.invalidateQueries({ queryKey: ['patient-ehr-me'] });
       qc.invalidateQueries({ queryKey: ['risk-indicators', patientId] });
     } catch (err: any) {
-      setFeedbackMsg(err.response?.data?.detail || 'Failed to log vitals.');
+      setFeedbackMsg(err.response?.data?.detail || t('pt_vitals_failed'));
     }
   };
 
@@ -237,42 +244,44 @@ export const PatientPortal: React.FC = () => {
       .map(
         (i) => `<tr><td><b>${escapeHtml(i.medication_name)}</b>${i.purpose ? `<br><span class="muted">${escapeHtml(i.purpose)}</span>` : ''}</td>
 <td>${escapeHtml(i.dosage)}</td><td>${escapeHtml(i.frequency)}${i.food_timing ? ` (${escapeHtml(t('food_' + i.food_timing))})` : ''}</td>
-<td>${escapeHtml(i.duration_days)} days</td><td>${escapeHtml([i.special_instructions, i.precautions].filter(Boolean).join(' '))}</td></tr>`
+<td>${escapeHtml(t('pt_days_count', { n: i.duration_days }))}</td><td>${escapeHtml([i.special_instructions, i.precautions].filter(Boolean).join(' '))}</td></tr>`
       )
       .join('');
     const ok = printHtml(
-      `Prescription v${rx.version_number}`,
-      `<div class="brand"><h1>InoMed — Digital Prescription</h1><span class="muted">v${escapeHtml(rx.version_number)} • ${escapeHtml(rx.status)}</span></div>
-<p><b>Patient:</b> ${escapeHtml(ehr?.patient.full_name)} &nbsp; <b>MRN:</b> ${escapeHtml(ehr?.patient.medical_record_number)}</p>
-<p><b>Prescriber:</b> Dr. ${escapeHtml(rx.creator_doctor_name || 'Verified clinician')} &nbsp; <b>Issued:</b> ${escapeHtml(new Date(rx.created_at).toLocaleString())}
-${rx.valid_until ? ` &nbsp; <b>Valid until:</b> ${escapeHtml(rx.valid_until)}` : ''}</p>
-${rx.diagnosis_reference ? `<p><b>For:</b> ${escapeHtml(rx.diagnosis_reference)}</p>` : ''}
-<table><thead><tr><th>Medicine</th><th>Dose</th><th>Frequency</th><th>Duration</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table>
-${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>` : ''}
-<p class="muted" style="margin-top:20px">Digitally signed (${escapeHtml(rx.digital_signature_status)}) • Signature ${escapeHtml((rx.signature_hash || '').slice(0, 16))}…</p>`
+      t('pt_print_rx_title', { version: rx.version_number }),
+      `<div class="brand"><h1>${escapeHtml(t('pt_print_rx_heading'))}</h1><span class="muted">v${escapeHtml(rx.version_number)} • ${escapeHtml(label('pt_rx_status_', rx.status))}</span></div>
+<p><b>${escapeHtml(t('pt_patient'))}:</b> ${escapeHtml(ehr?.patient.full_name)} &nbsp; <b>MRN:</b> ${escapeHtml(ehr?.patient.medical_record_number)}</p>
+<p><b>${escapeHtml(t('pt_prescriber'))}:</b> ${escapeHtml(rx.creator_doctor_name ? drName(rx.creator_doctor_name) : t('pt_verified_clinician'))} &nbsp; <b>${escapeHtml(t('pt_issued'))}:</b> ${escapeHtml(new Date(rx.created_at).toLocaleString(locale))}
+${rx.valid_until ? ` &nbsp; <b>${escapeHtml(t('pt_valid_until'))}:</b> ${escapeHtml(rx.valid_until)}` : ''}</p>
+${rx.diagnosis_reference ? `<p><b>${escapeHtml(t('pt_for'))}:</b> ${escapeHtml(rx.diagnosis_reference)}</p>` : ''}
+<table><thead><tr><th>${escapeHtml(t('pt_col_medicine'))}</th><th>${escapeHtml(t('pt_col_dose'))}</th><th>${escapeHtml(t('pt_col_frequency'))}</th><th>${escapeHtml(t('pt_col_duration'))}</th><th>${escapeHtml(t('notes'))}</th></tr></thead><tbody>${rows}</tbody></table>
+${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml(rx.instructions)}</p>` : ''}
+<p class="muted" style="margin-top:20px">${escapeHtml(t('pt_signed_line', { status: rx.digital_signature_status, hash: (rx.signature_hash || '').slice(0, 16) }))}</p>`,
+      { lang: language, printLabel: t('print') }
     );
-    if (!ok) setFeedbackMsg('Allow pop-ups to print.');
+    if (!ok) setFeedbackMsg(t('pt_allow_popups'));
   };
 
   const printEmergencyCard = () => {
     if (!ehr) return;
     const current = ehr.medications.filter((m) => m.is_current);
     const ok = printHtml(
-      'Emergency Health Card',
-      `<div class="card"><div class="brand"><h1>Emergency Health Card</h1><span class="muted">InoMed</span></div>
+      t('emergencyCard'),
+      `<div class="card"><div class="brand"><h1>${escapeHtml(t('emergencyCard'))}</h1><span class="muted">InoMed</span></div>
 <p class="big">${escapeHtml(ehr.patient.full_name)}</p>
-<p><b>Blood group:</b> <span class="big">${escapeHtml(ehr.patient.blood_group)}</span> &nbsp; <b>DOB:</b> ${escapeHtml(ehr.patient.date_of_birth || '—')} &nbsp; <b>MRN:</b> ${escapeHtml(ehr.patient.medical_record_number)}</p>
-<h2>Allergies</h2><p class="warn">${escapeHtml(ehr.allergies.filter((a) => a.is_active !== false).map((a) => `${a.allergen} (${a.reaction})`).join(', ') || 'None recorded')}</p>
-<h2>Conditions</h2><p>${escapeHtml(ehr.diagnoses.filter((d) => d.clinical_status !== 'resolved').map((d) => d.condition_name).join(', ') || 'None recorded')}</p>
-<h2>Current medicines</h2><p>${escapeHtml(current.map((m) => `${m.medication_name} ${m.dosage} (${m.frequency})`).join('; ') || 'None')}</p>
-<h2>Emergency contact</h2><p>${escapeHtml(ehr.patient.emergency_contact_name || '—')} ${ehr.patient.emergency_contact_relation ? '(' + escapeHtml(ehr.patient.emergency_contact_relation) + ')' : ''} — <b>${escapeHtml(ehr.patient.emergency_contact_phone || '—')}</b></p>
-<p class="muted">In an emergency call 108 / 112. Printed ${escapeHtml(new Date().toLocaleDateString())}.</p></div>`
+<p><b>${escapeHtml(t('pt_blood_group'))}:</b> <span class="big">${escapeHtml(ehr.patient.blood_group)}</span> &nbsp; <b>${escapeHtml(t('pt_dob'))}:</b> ${escapeHtml(ehr.patient.date_of_birth || '—')} &nbsp; <b>MRN:</b> ${escapeHtml(ehr.patient.medical_record_number)}</p>
+<h2>${escapeHtml(t('pt_allergies'))}</h2><p class="warn">${escapeHtml(ehr.allergies.filter((a) => a.is_active !== false).map((a) => `${a.allergen} (${a.reaction})`).join(', ') || t('pt_none_recorded'))}</p>
+<h2>${escapeHtml(t('pt_conditions'))}</h2><p>${escapeHtml(ehr.diagnoses.filter((d) => d.clinical_status !== 'resolved').map((d) => d.condition_name).join(', ') || t('pt_none_recorded'))}</p>
+<h2>${escapeHtml(t('pt_current_medicines'))}</h2><p>${escapeHtml(current.map((m) => `${m.medication_name} ${m.dosage} (${m.frequency})`).join('; ') || t('pt_none'))}</p>
+<h2>${escapeHtml(t('pt_emergency_contact'))}</h2><p>${escapeHtml(ehr.patient.emergency_contact_name || '—')} ${ehr.patient.emergency_contact_relation ? '(' + escapeHtml(ehr.patient.emergency_contact_relation) + ')' : ''} — <b>${escapeHtml(ehr.patient.emergency_contact_phone || '—')}</b></p>
+<p class="muted">${escapeHtml(t('pt_card_footer', { date: new Date().toLocaleDateString(locale) }))}</p></div>`,
+      { lang: language, printLabel: t('print') }
     );
-    if (!ok) setFeedbackMsg('Allow pop-ups to print.');
+    if (!ok) setFeedbackMsg(t('pt_allow_popups'));
   };
 
   const chartData = (ehr?.vital_measurements || []).map((v) => ({
-    date: new Date(v.measured_at).toLocaleDateString(),
+    date: new Date(v.measured_at).toLocaleDateString(locale),
     systolic: v.systolic_bp,
     diastolic: v.diastolic_bp,
     glucose: v.blood_glucose_mg_dl,
@@ -281,27 +290,27 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
 
   if (isLoading) {
     return (
-      <PortalLayout portalTitle="Patient Portal" navItems={navItems}>
-        <p className="text-sm text-slate-600">Loading your unified electronic health record...</p>
+      <PortalLayout portalTitle={t('pt_portal_title')} navItems={navItems}>
+        <p className="text-sm text-slate-600">{t('pt_loading')}</p>
       </PortalLayout>
     );
   }
 
   if (error || !ehr) {
     return (
-      <PortalLayout portalTitle="Patient Portal" navItems={navItems}>
-        <Alert tone="danger">Could not load patient health record.</Alert>
+      <PortalLayout portalTitle={t('pt_portal_title')} navItems={navItems}>
+        <Alert tone="danger">{t('pt_load_error')}</Alert>
       </PortalLayout>
     );
   }
 
   return (
-    <PortalLayout portalTitle="Patient Portal" navItems={navItems}>
+    <PortalLayout portalTitle={t('pt_portal_title')} navItems={navItems}>
       {feedbackMsg && (
         <div className="mb-4 flex items-center justify-between rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900">
           <span>{feedbackMsg}</span>
           <button onClick={() => setFeedbackMsg(null)} className="text-xs font-semibold underline">
-            Dismiss
+            {t('pt_dismiss')}
           </button>
         </div>
       )}
@@ -314,19 +323,19 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-bold text-slate-900">
-                    {language === 'ta' ? `வணக்கம், ${ehr.patient.full_name}` : `Welcome, ${ehr.patient.full_name}`}
+                    {t('pt_welcome', { name: ehr.patient.full_name })}
                   </h1>
                   <p className="text-sm text-slate-600">
-                    MRN: <span className="font-mono font-semibold">{ehr.patient.medical_record_number}</span> • Blood Group:{' '}
-                    <span className="font-semibold">{ehr.patient.blood_group}</span> • District:{' '}
-                    <span>{ehr.patient.district || 'Not recorded'}</span>
+                    MRN: <span className="font-mono font-semibold">{ehr.patient.medical_record_number}</span> • {t('pt_blood_group')}:{' '}
+                    <span className="font-semibold">{ehr.patient.blood_group}</span> • {t('pt_district')}:{' '}
+                    <span>{ehr.patient.district || t('pt_not_recorded')}</span>
                   </p>
                 </div>
                 {ehr.patient.emergency_contact_phone && (
                   <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-900">
                     <PhoneCall className="h-4 w-4 text-rose-700" />
                     <div>
-                      <p className="font-bold">Emergency Contact: {ehr.patient.emergency_contact_name}</p>
+                      <p className="font-bold">{t('pt_emergency_contact')}: {ehr.patient.emergency_contact_name}</p>
                       <p>{ehr.patient.emergency_contact_phone} ({ehr.patient.emergency_contact_relation})</p>
                     </div>
                   </div>
@@ -335,27 +344,27 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard
-                  label="Active Prescriptions"
+                  label={t('pt_stat_active_rx')}
                   value={ehr.prescriptions.filter((p) => p.status === 'active').length}
-                  hint="Doctor-signed only"
+                  hint={t('pt_stat_active_rx_hint')}
                   icon={<Pill className="h-5 w-5" />}
                 />
                 <StatCard
-                  label="Upcoming Appointments"
+                  label={t('pt_stat_upcoming_appts')}
                   value={appointments.filter((a) => a.status === 'scheduled').length}
-                  hint="In-person & teleconsult"
+                  hint={t('pt_stat_upcoming_hint')}
                   icon={<Calendar className="h-5 w-5" />}
                 />
                 <StatCard
-                  label="Pending Reminders"
+                  label={t('pt_stat_reminders')}
                   value={reminders.filter((r) => !r.is_completed).length}
-                  hint="Medicines, labs & vaccines"
+                  hint={t('pt_stat_reminders_hint')}
                   icon={<CheckCircle2 className="h-5 w-5" />}
                 />
                 <StatCard
-                  label="Known Allergies"
+                  label={t('pt_stat_allergies')}
                   value={ehr.allergies.length}
-                  hint={ehr.allergies.map((a) => a.allergen).join(', ') || 'None recorded'}
+                  hint={ehr.allergies.map((a) => a.allergen).join(', ') || t('pt_none_recorded')}
                   icon={<AlertTriangle className="h-5 w-5" />}
                 />
               </div>
@@ -381,22 +390,22 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
               <Card>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">Historical Health Trends</h2>
-                    <p className="text-xs text-slate-500">Observed blood pressure and blood glucose measurements</p>
+                    <h2 className="text-base font-bold text-slate-900">{t('pt_trends_title')}</h2>
+                    <p className="text-xs text-slate-500">{t('pt_trends_sub')}</p>
                   </div>
-                  {lowBandwidth && <Badge tone="green">Low-Bandwidth Table Active</Badge>}
+                  {lowBandwidth && <Badge tone="green">{t('pt_low_bw_active')}</Badge>}
                 </div>
                 {chartData.length === 0 ? (
-                  <p className="text-sm text-slate-500">No vital measurements recorded yet.</p>
+                  <p className="text-sm text-slate-500">{t('pt_no_vitals')}</p>
                 ) : lowBandwidth ? (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-slate-200 text-slate-500">
                         <tr>
-                          <th className="py-2">Date</th>
-                          <th className="py-2">BP (mmHg)</th>
-                          <th className="py-2">Glucose (mg/dL)</th>
-                          <th className="py-2">Cholesterol</th>
+                          <th className="py-2">{t('pt_col_date')}</th>
+                          <th className="py-2">{t('pt_col_bp')}</th>
+                          <th className="py-2">{t('pt_col_glucose')}</th>
+                          <th className="py-2">{t('pt_col_cholesterol')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -404,8 +413,8 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                           <tr key={idx} className="border-b border-slate-100">
                             <td className="py-2">{d.date}</td>
                             <td className="py-2 font-medium">{d.systolic}/{d.diastolic}</td>
-                            <td className="py-2">{d.glucose ?? 'N/A'}</td>
-                            <td className="py-2">{d.cholesterol ?? 'N/A'}</td>
+                            <td className="py-2">{d.glucose ?? t('pt_na')}</td>
+                            <td className="py-2">{d.cholesterol ?? t('pt_na')}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -420,9 +429,9 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                         <YAxis tick={{ fontSize: 12 }} />
                         <Tooltip />
                         <Legend />
-                        <Line type="monotone" dataKey="systolic" name="Systolic BP" stroke="#0369a1" strokeWidth={2} />
-                        <Line type="monotone" dataKey="diastolic" name="Diastolic BP" stroke="#0d9488" strokeWidth={2} />
-                        <Line type="monotone" dataKey="glucose" name="Glucose (mg/dL)" stroke="#d97706" strokeWidth={2} />
+                        <Line type="monotone" dataKey="systolic" name={t('pt_systolic_bp')} stroke="#0369a1" strokeWidth={2} />
+                        <Line type="monotone" dataKey="diastolic" name={t('pt_diastolic_bp')} stroke="#0d9488" strokeWidth={2} />
+                        <Line type="monotone" dataKey="glucose" name={t('pt_col_glucose')} stroke="#d97706" strokeWidth={2} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -432,13 +441,13 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
               {/* Active Reminders & Early Risk Indicators Preview */}
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card>
-                  <h2 className="mb-3 text-base font-bold text-slate-900">Medication & Care Reminders</h2>
+                  <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_reminders_title')}</h2>
                   <div className="space-y-2.5">
                     {reminders.map((r) => (
                       <div key={r.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
                         <div>
                           <div className="flex items-center gap-2">
-                            <Badge tone={r.is_completed ? 'green' : 'blue'}>{r.reminder_type}</Badge>
+                            <Badge tone={r.is_completed ? 'green' : 'blue'}>{label('pt_rem_', r.reminder_type)}</Badge>
                             <span className={r.is_completed ? 'line-through text-slate-400' : 'font-semibold text-slate-900'}>
                               {r.title}
                             </span>
@@ -454,7 +463,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                               qc.invalidateQueries({ queryKey: ['reminders'] });
                             }}
                           >
-                            Done
+                            {t('pt_done')}
                           </Button>
                         )}
                       </div>
@@ -464,8 +473,8 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
 
                 <Card>
                   <div className="mb-3 flex items-center justify-between">
-                    <h2 className="text-base font-bold text-slate-900">Explainable Health Risk Indicators</h2>
-                    <Badge tone="amber">Educational • Non-Diagnostic</Badge>
+                    <h2 className="text-base font-bold text-slate-900">{t('pt_risk_title')}</h2>
+                    <Badge tone="amber">{t('pt_risk_badge')}</Badge>
                   </div>
                   <div className="space-y-2.5">
                     {(riskData?.indicators || []).slice(0, 4).map((ind, i) => (
@@ -473,11 +482,11 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-slate-900">{ind.indicator}</span>
                           <Badge tone={ind.clinician_review_required ? 'amber' : 'green'}>
-                            {ind.clinician_review_required ? 'Clinician Review' : 'Within Range'}
+                            {ind.clinician_review_required ? t('pt_clinician_review') : t('pt_within_range')}
                           </Badge>
                         </div>
                         <p className="mt-1 text-slate-700">
-                          Observed: <strong>{ind.observed_measurement}</strong> (Ref: {ind.reference_range})
+                          {t('pt_observed')}: <strong>{ind.observed_measurement}</strong> ({t('pt_ref')}: {ind.reference_range})
                         </p>
                         <p className="mt-0.5 text-slate-500">{ind.historical_trend} — {ind.recommended_next_step}</p>
                       </div>
@@ -495,13 +504,13 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
             <div className="space-y-6">
               <div className="grid gap-6 lg:grid-cols-3">
                 <Card className="lg:col-span-2">
-                  <h2 className="mb-4 text-lg font-bold text-slate-900">Chronological Health Timeline</h2>
+                  <h2 className="mb-4 text-lg font-bold text-slate-900">{t('pt_timeline_title')}</h2>
                   <div className="space-y-3">
                     {ehr.timeline.map((item) => (
                       <div key={item.id} className="border-l-2 border-sky-600 pl-4 py-1">
                         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                          <span>{new Date(item.date).toLocaleString()}</span>
-                          <Badge tone="blue">{item.event_type}</Badge>
+                          <span>{new Date(item.date).toLocaleString(locale)}</span>
+                          <Badge tone="blue">{label('pt_ev_', item.event_type)}</Badge>
                         </div>
                         <p className="mt-1 text-sm font-bold text-slate-900">{item.title}</p>
                         <p className="text-xs font-medium text-teal-700">{item.subtitle}</p>
@@ -513,20 +522,20 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
 
                 <div className="space-y-4">
                   <Card>
-                    <h3 className="mb-3 text-sm font-bold text-slate-900">Log Home Vitals</h3>
+                    <h3 className="mb-3 text-sm font-bold text-slate-900">{t('pt_log_vitals')}</h3>
                     <form onSubmit={handleLogVitals} className="space-y-2.5">
-                      <Input label="Systolic BP (mmHg)" type="number" value={vitalSbp} onChange={(e) => setVitalSbp(e.target.value)} />
-                      <Input label="Diastolic BP (mmHg)" type="number" value={vitalDbp} onChange={(e) => setVitalDbp(e.target.value)} />
-                      <Input label="Blood Glucose (mg/dL)" type="number" value={vitalGlu} onChange={(e) => setVitalGlu(e.target.value)} />
-                      <Button type="submit" className="w-full" size="sm">Record Measurement</Button>
+                      <Input label={t('pt_systolic_label')} type="number" value={vitalSbp} onChange={(e) => setVitalSbp(e.target.value)} />
+                      <Input label={t('pt_diastolic_label')} type="number" value={vitalDbp} onChange={(e) => setVitalDbp(e.target.value)} />
+                      <Input label={t('pt_glucose_label')} type="number" value={vitalGlu} onChange={(e) => setVitalGlu(e.target.value)} />
+                      <Button type="submit" className="w-full" size="sm">{t('pt_record_measurement')}</Button>
                     </form>
                   </Card>
 
                   <Card>
-                    <h3 className="mb-2 text-sm font-bold text-slate-900">Request Record Correction</h3>
-                    <p className="mb-2 text-xs text-slate-500">Patients cannot alter doctor-authored notes directly; submit a formal correction request.</p>
-                    <Select label="Select Clinical Record" value={correctionRecordId} onChange={(e) => setCorrectionRecordId(e.target.value)}>
-                      <option value="">-- Choose record --</option>
+                    <h3 className="mb-2 text-sm font-bold text-slate-900">{t('pt_correction_title')}</h3>
+                    <p className="mb-2 text-xs text-slate-500">{t('pt_correction_help')}</p>
+                    <Select label={t('pt_select_record')} value={correctionRecordId} onChange={(e) => setCorrectionRecordId(e.target.value)}>
+                      <option value="">{t('pt_choose_record')}</option>
                       {ehr.medical_records.map((r) => (
                         <option key={r.id} value={r.id}>{r.title} (v{r.version_number})</option>
                       ))}
@@ -534,7 +543,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                     <textarea
                       className="mt-2 w-full rounded-lg border border-slate-300 p-2 text-xs"
                       rows={3}
-                      placeholder="Describe the requested correction..."
+                      placeholder={t('pt_correction_placeholder')}
                       value={correctionText}
                       onChange={(e) => setCorrectionText(e.target.value)}
                     />
@@ -547,11 +556,11 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                           requested_changes: correctionText,
                         });
                         setCorrectionText('');
-                        setFeedbackMsg('Correction request submitted to authoring clinician.');
+                        setFeedbackMsg(t('pt_correction_submitted'));
                         qc.invalidateQueries({ queryKey: ['patient-ehr-me'] });
                       }}
                     >
-                      Submit Request
+                      {t('pt_submit_request')}
                     </Button>
                   </Card>
                 </div>
@@ -564,8 +573,8 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
           path="prescriptions"
           element={
             <div className="space-y-4">
-              <Alert tone="info" title="Immutable Prescription Integrity">
-                Prescriptions are digitally signed by verified doctors. Patients can view and download prescriptions, and inspect every version in the amendment history.
+              <Alert tone="info" title={t('pt_rx_alert_title')}>
+                {t('pt_rx_alert_body')}
               </Alert>
               {ehr.prescriptions.map((rx) => (
                 <Card key={rx.id}>
@@ -573,12 +582,12 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="font-bold text-slate-900">
-                          {rx.diagnosis_reference || 'Clinical Prescription'} — v{rx.version_number}
+                          {rx.diagnosis_reference || t('pt_clinical_rx')} — v{rx.version_number}
                         </h3>
-                        <Badge tone={rx.status === 'active' ? 'green' : 'amber'}>{rx.status}</Badge>
+                        <Badge tone={rx.status === 'active' ? 'green' : 'amber'}>{label('pt_rx_status_', rx.status)}</Badge>
                       </div>
                       <p className="text-xs text-slate-500">
-                        Prescribed by {rx.creator_doctor_name ? drName(rx.creator_doctor_name) : 'Verified Clinician'} • {new Date(rx.created_at).toLocaleString()}
+                        {t('pt_prescribed_by', { name: rx.creator_doctor_name ? drName(rx.creator_doctor_name) : t('pt_verified_clinician') })} • {new Date(rx.created_at).toLocaleString(locale)}
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -593,21 +602,21 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                           setRxHistoryGroup(res.data);
                         }}
                       >
-                        View Version History
+                        {t('pt_view_history')}
                       </Button>
                     </div>
                   </div>
                   {rx.amendment_reason && (
-                    <p className="mt-2 text-xs text-amber-800">Amendment Reason: {rx.amendment_reason}</p>
+                    <p className="mt-2 text-xs text-amber-800">{t('pt_amendment_reason')}: {rx.amendment_reason}</p>
                   )}
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-slate-200 text-slate-500">
                         <tr>
-                          <th className="py-1.5">Medication</th>
-                          <th className="py-1.5">Dosage</th>
-                          <th className="py-1.5">Frequency</th>
-                          <th className="py-1.5">Duration</th>
+                          <th className="py-1.5">{t('pt_col_medicine')}</th>
+                          <th className="py-1.5">{t('pt_col_dose')}</th>
+                          <th className="py-1.5">{t('pt_col_frequency')}</th>
+                          <th className="py-1.5">{t('pt_col_duration')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -620,7 +629,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                                 {item.frequency}
                                 {item.food_timing && <span className="text-slate-500"> • {t(`food_${item.food_timing}`)}</span>}
                               </td>
-                              <td className="py-1.5">{item.duration_days} days</td>
+                              <td className="py-1.5">{t('pt_days_count', { n: item.duration_days })}</td>
                             </tr>
                             {(item.purpose || item.side_effects || item.precautions) && (
                               <tr className="border-b border-slate-100 bg-slate-50/60">
@@ -642,14 +651,14 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
               {rxHistoryGroup && (
                 <Card className="border-sky-300 bg-sky-50/40">
                   <div className="mb-2 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900">Complete Prescription Amendment History</h3>
-                    <Button size="sm" variant="ghost" onClick={() => setRxHistoryGroup(null)}>Close</Button>
+                    <h3 className="text-sm font-bold text-slate-900">{t('pt_rx_history_title')}</h3>
+                    <Button size="sm" variant="ghost" onClick={() => setRxHistoryGroup(null)}>{t('pt_close')}</Button>
                   </div>
                   <div className="space-y-2">
                     {rxHistoryGroup.map((v) => (
                       <div key={v.id} className="rounded border border-slate-200 bg-white p-3 text-xs">
-                        <p className="font-bold">Version {v.version_number} ({v.status}) — {new Date(v.created_at).toLocaleString()}</p>
-                        {v.amendment_reason && <p className="text-amber-700">Reason: {v.amendment_reason}</p>}
+                        <p className="font-bold">{t('pt_version', { n: v.version_number })} ({label('pt_rx_status_', v.status)}) — {new Date(v.created_at).toLocaleString(locale)}</p>
+                        {v.amendment_reason && <p className="text-amber-700">{t('pt_reason')}: {v.amendment_reason}</p>}
                         <p className="mt-1">{v.items.map((i) => `${i.medication_name} ${i.dosage} (${i.frequency})`).join('; ')}</p>
                       </div>
                     ))}
@@ -666,7 +675,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
             <div className="grid gap-6 lg:grid-cols-3">
               <div className="space-y-4 lg:col-span-2">
                 <Card>
-                  <h2 className="mb-3 text-base font-bold text-slate-900">Encrypted Medical Reports & Documents</h2>
+                  <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_docs_title')}</h2>
                   <div className="space-y-2.5">
                     {ehr.documents.map((doc) => (
                       <div key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
@@ -674,36 +683,36 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                           <p className="font-semibold text-slate-900">{doc.title}</p>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                             <Badge tone={doc.document_origin === 'patient_submitted' ? 'amber' : 'green'}>
-                              {doc.document_origin}
+                              {label('pt_origin_', doc.document_origin)}
                             </Badge>
                             <span>{doc.mime_type}</span>
                             <span>{(doc.file_size_bytes / 1024).toFixed(1)} KB</span>
-                            <span>Encrypted at Rest</span>
+                            <span>{t('pt_encrypted_at_rest')}</span>
                           </div>
                         </div>
                         <Button size="sm" variant="outline" onClick={() => handleDownloadDocument(doc.id)}>
-                          <Download className="h-4 w-4" /> Authorised Download
+                          <Download className="h-4 w-4" /> {t('pt_authorised_download')}
                         </Button>
                       </div>
                     ))}
-                    {ehr.documents.length === 0 && <p className="text-sm text-slate-500">No medical documents uploaded yet.</p>}
+                    {ehr.documents.length === 0 && <p className="text-sm text-slate-500">{t('pt_no_docs')}</p>}
                   </div>
                 </Card>
 
                 <Card>
-                  <h2 className="mb-3 text-base font-bold text-slate-900">Laboratory Results</h2>
+                  <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_lab_results')}</h2>
                   <div className="space-y-2">
                     {ehr.laboratory_results.map((lab) => (
                       <div key={lab.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
                         <div>
                           <p className="font-bold text-slate-900">{lab.test_name}</p>
                           <p className="text-slate-500">
-                            {lab.lab_name} • {new Date(lab.collected_at).toLocaleDateString()} • Ref: {lab.reference_range_text}
+                            {lab.lab_name} • {new Date(lab.collected_at).toLocaleDateString(locale)} • {t('pt_ref')}: {lab.reference_range_text}
                           </p>
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-bold">{lab.result_text} {lab.unit}</p>
-                          <Badge tone={lab.is_abnormal ? 'red' : 'green'}>{lab.is_abnormal ? 'Abnormal' : 'Normal'}</Badge>
+                          <Badge tone={lab.is_abnormal ? 'red' : 'green'}>{lab.is_abnormal ? t('pt_abnormal') : t('pt_normal')}</Badge>
                         </div>
                       </div>
                     ))}
@@ -712,16 +721,16 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
               </div>
 
               <Card>
-                <h3 className="mb-2 text-base font-bold text-slate-900">Upload Patient-Submitted Document</h3>
+                <h3 className="mb-2 text-base font-bold text-slate-900">{t('pt_upload_title')}</h3>
                 <p className="mb-3 text-xs text-slate-500">
-                  Accepts authentic PDF, PNG, or JPEG (max 10 MB). Stored encrypted and clearly labelled as patient-submitted.
+                  {t('pt_upload_help')}
                 </p>
                 <form onSubmit={handleUpload} className="space-y-3">
-                  <Input label="Document Title" required value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)} />
-                  <Select label="Category" value={uploadCat} onChange={(e) => setUploadCat(e.target.value)}>
-                    <option value="lab_report">External Lab Report</option>
-                    <option value="imaging">Imaging Reference</option>
-                    <option value="discharge_summary">Prior Discharge Summary</option>
+                  <Input label={t('pt_doc_title')} required value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)} />
+                  <Select label={t('pt_category')} value={uploadCat} onChange={(e) => setUploadCat(e.target.value)}>
+                    <option value="lab_report">{t('pt_cat_lab_report')}</option>
+                    <option value="imaging">{t('pt_cat_imaging')}</option>
+                    <option value="discharge_summary">{t('pt_cat_discharge')}</option>
                   </Select>
                   <input
                     type="file"
@@ -731,7 +740,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                     className="block w-full text-xs text-slate-600"
                   />
                   <Button type="submit" className="w-full">
-                    <Upload className="h-4 w-4" /> Encrypt & Upload
+                    <Upload className="h-4 w-4" /> {t('pt_encrypt_upload')}
                   </Button>
                 </form>
               </Card>
@@ -744,19 +753,19 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
           element={
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
-                <h2 className="mb-3 text-base font-bold text-slate-900">Your Appointments</h2>
+                <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_your_appts')}</h2>
                 <div className="space-y-3">
                   {appointments.map((a) => (
                     <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                       <div>
                         <p className="font-bold text-slate-900">{drName(a.doctor_name)} ({a.doctor_specialisation})</p>
-                        <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString()} • {a.appointment_type}</p>
+                        <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString(locale)} • {label('pt_appt_type_', a.appointment_type)}</p>
                         <p className="text-xs text-slate-500">{a.reason}</p>
                         <AppointmentMeta appt={a} />
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge tone={a.status === 'scheduled' ? 'blue' : a.status === 'cancelled' ? 'red' : 'green'}>
-                          {a.status}
+                          {label('pt_appt_status_', a.status)}
                         </Badge>
                         {a.status === 'scheduled' && (
                           <Button
@@ -767,7 +776,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                               qc.invalidateQueries({ queryKey: ['appointments'] });
                             }}
                           >
-                            Cancel
+                            {t('pt_cancel')}
                           </Button>
                         )}
                       </div>
@@ -777,21 +786,21 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
               </Card>
 
               <Card>
-                <h3 className="mb-3 text-base font-bold text-slate-900">Book Appointment</h3>
+                <h3 className="mb-3 text-base font-bold text-slate-900">{t('pt_book_appt')}</h3>
                 <form onSubmit={handleBookAppointment} className="space-y-3">
-                  <Select label="Verified Doctor" value={apptDocId} onChange={(e) => setApptDocId(e.target.value)}>
+                  <Select label={t('pt_verified_doctor')} value={apptDocId} onChange={(e) => setApptDocId(e.target.value)}>
                     {verifiedDoctors.map((d) => (
                       <option key={d.id} value={d.id}>{d.full_name} — {d.specialisation}</option>
                     ))}
                   </Select>
-                  <Input label="Date & Time" type="datetime-local" required value={apptDate} onChange={(e) => setApptDate(e.target.value)} />
-                  <Select label="Consultation Mode" value={apptType} onChange={(e) => setApptType(e.target.value)}>
-                    <option value="teleconsultation">Video consultation (Google Meet)</option>
-                    <option value="in_person">In-Person Clinic Visit</option>
-                    <option value="rural_clinic">Rural Outreach Clinic</option>
+                  <Input label={t('pt_date_time')} type="datetime-local" required value={apptDate} onChange={(e) => setApptDate(e.target.value)} />
+                  <Select label={t('pt_consult_mode')} value={apptType} onChange={(e) => setApptType(e.target.value)}>
+                    <option value="teleconsultation">{t('pt_appt_type_teleconsultation')}</option>
+                    <option value="in_person">{t('pt_appt_type_in_person')}</option>
+                    <option value="rural_clinic">{t('pt_appt_type_rural_clinic')}</option>
                   </Select>
-                  <Input label="Reason for Visit" required value={apptReason} onChange={(e) => setApptReason(e.target.value)} />
-                  <Button type="submit" className="w-full">Confirm Booking</Button>
+                  <Input label={t('pt_reason_visit')} required value={apptReason} onChange={(e) => setApptReason(e.target.value)} />
+                  <Button type="submit" className="w-full">{t('pt_confirm_booking')}</Button>
                 </form>
               </Card>
             </div>
@@ -802,28 +811,28 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
           path="preventive"
           element={
             <div className="space-y-6">
-              <Alert tone="info" title="Preventive Healthcare Guidance">
+              <Alert tone="info" title={t('pt_prev_alert_title')}>
                 {preventiveData?.educational_disclaimer || t('aiDisclaimer')}
               </Alert>
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card>
-                  <h2 className="mb-3 text-base font-bold text-slate-900">Personal Preventive Care Checklist</h2>
+                  <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_prev_checklist')}</h2>
                   <div className="space-y-3">
                     {(preventiveData?.plans || []).map((p: any) => (
                       <div key={p.id} className="rounded-lg border border-slate-200 p-3 text-sm">
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-slate-900">{language === 'ta' && p.title_ta ? p.title_ta : p.title_en}</span>
-                          <Badge tone="green">{p.status}</Badge>
+                          <Badge tone="green">{label('pt_prev_status_', p.status)}</Badge>
                         </div>
                         <p className="mt-1 text-xs text-slate-600">{language === 'ta' && p.description_ta ? p.description_ta : p.description_en}</p>
-                        <p className="mt-1 text-xs text-slate-400">Frequency: {p.recommended_frequency} • {p.source_guideline}</p>
+                        <p className="mt-1 text-xs text-slate-400">{t('pt_frequency')}: {p.recommended_frequency} • {p.source_guideline}</p>
                       </div>
                     ))}
                     {(preventiveData?.suggested_items || []).map((s: any, idx: number) => (
                       <div key={idx} className="rounded-lg border border-dashed border-sky-300 bg-sky-50/40 p-3 text-sm">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-slate-900">{language === 'ta' && s.title_ta ? s.title_ta : s.title_en}</span>
-                          <Badge tone="blue">Suggested (Awaiting Doctor Review)</Badge>
+                          <Badge tone="blue">{t('pt_suggested_badge')}</Badge>
                         </div>
                         <p className="mt-1 text-xs text-slate-600">{language === 'ta' && s.description_ta ? s.description_ta : s.description_en}</p>
                       </div>
@@ -833,7 +842,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
 
                 <Card>
                   <h2 className="mb-3 text-base font-bold text-slate-900">
-                    {language === 'ta' ? 'சுகாதார விழிப்புணர்வு கட்டுரைகள்' : 'Approved Health Awareness Articles'}
+                    {t('pt_articles_title')}
                   </h2>
                   <div className="space-y-3">
                     {articles.map((art) => (
@@ -843,7 +852,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                           {language === 'ta' ? art.title_ta : art.title_en}
                         </h3>
                         <p className="mt-1 text-xs text-slate-700">{language === 'ta' ? art.content_ta : art.content_en}</p>
-                        <p className="mt-1.5 text-[11px] font-medium text-teal-700">Source: {art.source_citation}</p>
+                        <p className="mt-1.5 text-[11px] font-medium text-teal-700">{t('pt_source')}: {art.source_citation}</p>
                       </div>
                     ))}
                   </div>
@@ -861,15 +870,15 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                 <ChatAssistant patientId={patientId} />
               </div>
               <Card className="lg:col-span-4">
-                <h3 className="mb-1 text-base font-bold text-slate-900">Early Risk Indicators</h3>
+                <h3 className="mb-1 text-base font-bold text-slate-900">{t('pt_early_risk')}</h3>
                 <p className="mb-3 text-[11px] text-slate-500">{t('aiDisclaimer')}</p>
                 <div className="space-y-2.5">
                   {(riskData?.indicators || []).map((ind, i) => (
                     <div key={i} className="rounded-lg border border-slate-200 p-3 text-xs">
                       <p className="font-bold text-slate-900">{ind.indicator}</p>
-                      <p className="mt-0.5 text-slate-700">{ind.observed_measurement} (Ref: {ind.reference_range})</p>
+                      <p className="mt-0.5 text-slate-700">{ind.observed_measurement} ({t('pt_ref')}: {ind.reference_range})</p>
                       <p className="mt-0.5 text-slate-500">{ind.reason_for_alert}</p>
-                      <p className="mt-1 font-medium text-sky-800">Next step: {ind.recommended_next_step}</p>
+                      <p className="mt-1 font-medium text-sky-800">{t('pt_next_step')}: {ind.recommended_next_step}</p>
                     </div>
                   ))}
                 </div>
@@ -887,7 +896,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
           element={
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
-                <h2 className="mb-3 text-base font-bold text-slate-900">Data-Sharing Consent Controls</h2>
+                <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_consent_title')}</h2>
                 <form
                   className="mb-4 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3"
                   onSubmit={async (e) => {
@@ -899,22 +908,22 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                     qc.invalidateQueries({ queryKey: ['consents-me'] });
                   }}
                 >
-                  <Select label="Grant Access to Verified Doctor" value={consentDocId} onChange={(e) => setConsentDocId(e.target.value)}>
+                  <Select label={t('pt_grant_access')} value={consentDocId} onChange={(e) => setConsentDocId(e.target.value)}>
                     {verifiedDoctors.map((d) => (
                       <option key={d.id} value={d.id}>{d.full_name} ({d.specialisation})</option>
                     ))}
                   </Select>
-                  <Input label="Purpose" required value={consentPurpose} onChange={(e) => setConsentPurpose(e.target.value)} placeholder="Second opinion consultation" />
-                  <Button type="submit" size="sm">Grant Consent</Button>
+                  <Input label={t('pt_purpose')} required value={consentPurpose} onChange={(e) => setConsentPurpose(e.target.value)} placeholder={t('pt_purpose_placeholder')} />
+                  <Button type="submit" size="sm">{t('pt_grant_consent')}</Button>
                 </form>
 
                 <div className="space-y-2">
                   {consents.map((c) => (
                     <div key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
                       <div>
-                        <p className="font-bold text-slate-900">{c.doctor_name || c.hospital_name || 'Care Provider'}</p>
+                        <p className="font-bold text-slate-900">{c.doctor_name || c.hospital_name || t('pt_care_provider')}</p>
                         <p className="text-slate-600">{c.purpose}</p>
-                        <Badge tone={c.status === 'granted' ? 'green' : 'red'}>{c.status}</Badge>
+                        <Badge tone={c.status === 'granted' ? 'green' : 'red'}>{label('pt_consent_status_', c.status)}</Badge>
                       </div>
                       {c.status === 'granted' && (
                         <Button
@@ -925,7 +934,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                             qc.invalidateQueries({ queryKey: ['consents-me'] });
                           }}
                         >
-                          Revoke
+                          {t('pt_revoke')}
                         </Button>
                       )}
                     </div>
@@ -934,17 +943,17 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
               </Card>
 
               <Card>
-                <h2 className="mb-3 text-base font-bold text-slate-900">Who Accessed Your Medical Records</h2>
+                <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_access_log_title')}</h2>
                 <div className="space-y-2">
                   {auditLog.map((a) => (
                     <div key={a.id} className="flex items-center justify-between border-b border-slate-100 py-2 text-xs">
                       <div>
-                        <p className="font-semibold text-slate-900">{a.actor_name} ({a.actor_role})</p>
+                        <p className="font-semibold text-slate-900">{a.actor_name} ({label('pt_role_', a.actor_role)})</p>
                         <p className="text-slate-500">{a.event_type} • {a.action}</p>
                       </div>
                       <div className="text-right">
-                        <Badge tone={a.outcome === 'success' ? 'green' : 'red'}>{a.outcome}</Badge>
-                        <p className="mt-0.5 text-[11px] text-slate-400">{new Date(a.created_at).toLocaleString()}</p>
+                        <Badge tone={a.outcome === 'success' ? 'green' : 'red'}>{label('pt_outcome_', a.outcome)}</Badge>
+                        <p className="mt-0.5 text-[11px] text-slate-400">{new Date(a.created_at).toLocaleString(locale)}</p>
                       </div>
                     </div>
                   ))}
@@ -959,13 +968,13 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
           element={
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
-                <h2 className="mb-3 text-base font-bold text-slate-900">Encrypted Doctor-Patient Messages</h2>
+                <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_messages_title')}</h2>
                 <div className="space-y-2.5">
                   {messages.map((m) => (
                     <div key={m.id} className="rounded-lg border border-slate-200 p-3 text-sm">
                       <div className="flex justify-between text-xs text-slate-500">
                         <span><strong>{m.sender_name}</strong> → {m.recipient_name}</span>
-                        <span>{new Date(m.created_at).toLocaleString()}</span>
+                        <span>{new Date(m.created_at).toLocaleString(locale)}</span>
                       </div>
                       <p className="mt-1 font-semibold text-slate-900">{m.subject}</p>
                       <p className="mt-0.5 text-xs text-slate-700">{m.body}</p>
@@ -974,7 +983,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                 </div>
               </Card>
               <Card>
-                <h3 className="mb-3 text-base font-bold text-slate-900">Send Secure Message</h3>
+                <h3 className="mb-3 text-base font-bold text-slate-900">{t('pt_send_message')}</h3>
                 <form
                   className="space-y-3"
                   onSubmit={async (e) => {
@@ -987,21 +996,21 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                     qc.invalidateQueries({ queryKey: ['messages'] });
                   }}
                 >
-                  <Select label="Verified Doctor" value={msgRecipient} onChange={(e) => setMsgRecipient(e.target.value)}>
+                  <Select label={t('pt_verified_doctor')} value={msgRecipient} onChange={(e) => setMsgRecipient(e.target.value)}>
                     {verifiedDoctors.map((d) => (
                       <option key={d.user_id} value={d.user_id}>{d.full_name}</option>
                     ))}
                   </Select>
-                  <Input label="Subject" required value={msgSubject} onChange={(e) => setMsgSubject(e.target.value)} />
+                  <Input label={t('pt_subject')} required value={msgSubject} onChange={(e) => setMsgSubject(e.target.value)} />
                   <textarea
                     className="w-full rounded-lg border border-slate-300 p-2 text-sm"
                     rows={4}
                     required
-                    placeholder="Write your clinical question..."
+                    placeholder={t('pt_message_placeholder')}
                     value={msgBody}
                     onChange={(e) => setMsgBody(e.target.value)}
                   />
-                  <Button type="submit" className="w-full">Send Encrypted Message</Button>
+                  <Button type="submit" className="w-full">{t('pt_send_encrypted')}</Button>
                 </form>
               </Card>
             </div>
@@ -1013,7 +1022,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
           element={
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
-                <h2 className="mb-3 text-base font-bold text-slate-900">Emergency Contact & Profile</h2>
+                <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_profile_title')}</h2>
                 <form
                   className="space-y-3"
                   onSubmit={async (e) => {
@@ -1022,21 +1031,21 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                       emergency_contact_name: emgName || ehr.patient.emergency_contact_name,
                       emergency_contact_phone: emgPhone || ehr.patient.emergency_contact_phone,
                     });
-                    setFeedbackMsg('Profile updated.');
+                    setFeedbackMsg(t('pt_profile_updated'));
                     qc.invalidateQueries({ queryKey: ['patient-ehr-me'] });
                   }}
                 >
                   <Input
-                    label="Emergency Contact Name"
+                    label={t('pt_emg_name')}
                     defaultValue={ehr.patient.emergency_contact_name || ''}
                     onChange={(e) => setEmgName(e.target.value)}
                   />
                   <Input
-                    label="Emergency Contact Phone"
+                    label={t('pt_emg_phone')}
                     defaultValue={ehr.patient.emergency_contact_phone || ''}
                     onChange={(e) => setEmgPhone(e.target.value)}
                   />
-                  <Button type="submit">Save Profile Changes</Button>
+                  <Button type="submit">{t('pt_save_profile')}</Button>
                 </form>
               </Card>
 
@@ -1044,7 +1053,7 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-bold text-slate-900">{t('emergencyCard')}</h2>
-                    <p className="text-xs text-slate-600">Blood group, allergies, conditions, current medicines and emergency contact on one printable card.</p>
+                    <p className="text-xs text-slate-600">{t('pt_emergency_card_desc')}</p>
                   </div>
                   <Button variant="outline" onClick={printEmergencyCard}>
                     <Printer className="h-4 w-4" /> {t('print')}
@@ -1054,10 +1063,10 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
 
               <Card>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-slate-900">Multi-Factor Authentication (TOTP)</h2>
-                  <Badge tone={user?.mfa_enabled ? 'green' : 'amber'}>{user?.mfa_enabled ? 'Enabled' : 'Not Enabled'}</Badge>
+                  <h2 className="text-base font-bold text-slate-900">{t('pt_mfa_title')}</h2>
+                  <Badge tone={user?.mfa_enabled ? 'green' : 'amber'}>{user?.mfa_enabled ? t('pt_enabled') : t('pt_not_enabled')}</Badge>
                 </div>
-                <p className="mt-2 text-xs text-slate-600">Protect your electronic health records with an authenticator app.</p>
+                <p className="mt-2 text-xs text-slate-600">{t('pt_mfa_desc')}</p>
                 {!user?.mfa_enabled && !mfaSetup && (
                   <Button
                     className="mt-3"
@@ -1066,23 +1075,23 @@ ${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>`
                       setMfaSetup(res.data);
                     }}
                   >
-                    <UserCheck className="h-4 w-4" /> Enable TOTP MFA
+                    <UserCheck className="h-4 w-4" /> {t('pt_enable_mfa')}
                   </Button>
                 )}
                 {mfaSetup && (
                   <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-                    <p>Authenticator Secret: <code className="font-mono font-bold">{mfaSetup.secret}</code></p>
-                    <Input label="Enter 6-Digit Verification Code" value={mfaConfirmCode} onChange={(e) => setMfaConfirmCode(e.target.value)} />
+                    <p>{t('pt_auth_secret')}: <code className="font-mono font-bold">{mfaSetup.secret}</code></p>
+                    <Input label={t('pt_enter_code')} value={mfaConfirmCode} onChange={(e) => setMfaConfirmCode(e.target.value)} />
                     <Button
                       size="sm"
                       onClick={async () => {
                         await api.post('/auth/mfa/confirm', { code: mfaConfirmCode });
                         setMfaSetup(null);
                         await refreshProfile();
-                        setFeedbackMsg('MFA enabled successfully.');
+                        setFeedbackMsg(t('pt_mfa_enabled_msg'));
                       }}
                     >
-                      Verify & Activate MFA
+                      {t('pt_verify_mfa')}
                     </Button>
                   </div>
                 )}

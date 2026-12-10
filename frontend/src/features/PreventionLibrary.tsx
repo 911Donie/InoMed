@@ -5,12 +5,19 @@ import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
 import { PreventionGuide } from '../types/api';
 import { Alert, Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
-import { apiError, drName } from './common';
+import { apiError, dateLocale, drName } from './common';
 
 const CATEGORIES = ['infectious', 'seasonal', 'chronic', 'lifestyle'] as const;
 
+/** Translated guide status (pending_review / approved / archived); unknown values are shown as-is. */
+const guideStatus = (t: (key: string) => string, status: string) => {
+  const k = `ft_gstatus_${status}`;
+  const s = t(k);
+  return s === k ? status.replace('_', ' ') : s;
+};
+
 const GuideCard: React.FC<{ guide: PreventionGuide; doctorMode: boolean; onChanged: (msg: string) => void }> = ({ guide, doctorMode, onChanged }) => {
-  const { t, pick } = useAccessibility();
+  const { t, pick, language } = useAccessibility();
   const [open, setOpen] = useState(false);
   const steps = pick(guide.prevention_steps) || [];
   const warn = pick(guide.warning_signs) || [];
@@ -18,13 +25,13 @@ const GuideCard: React.FC<{ guide: PreventionGuide; doctorMode: boolean; onChang
   const review = async (decision: 'approved' | 'archived' | 'pending_review') => {
     let review_notes: string | null = null;
     if (decision !== 'approved') {
-      review_notes = window.prompt('Reason / notes for this decision (optional):') || null;
+      review_notes = window.prompt(t('ft_reviewPrompt')) || null;
     }
     try {
       await api.post(`/prevention-guides/${guide.id}/review`, { decision, review_notes });
-      onChanged(decision === 'approved' ? 'Guide approved — patients can now see it.' : `Guide moved to ${decision.replace('_', ' ')}.`);
+      onChanged(decision === 'approved' ? t('ft_guideApproved') : t('ft_guideMoved', { status: guideStatus(t, decision) }));
     } catch (err) {
-      onChanged(apiError(err, 'Review failed.'));
+      onChanged(apiError(err, t('ft_reviewFailed')));
     }
   };
 
@@ -40,7 +47,7 @@ const GuideCard: React.FC<{ guide: PreventionGuide; doctorMode: boolean; onChang
                 <BadgeCheck className="h-4 w-4" /> {t('doctorApproved')}
               </span>
             ) : (
-              <Badge tone={guide.status === 'archived' ? 'neutral' : 'amber'}>{guide.status.replace('_', ' ')}</Badge>
+              <Badge tone={guide.status === 'archived' ? 'neutral' : 'amber'}>{guideStatus(t, guide.status)}</Badge>
             )}
           </div>
           <p className="mt-1 text-sm text-slate-700">{pick(guide.summary)}</p>
@@ -84,34 +91,35 @@ const GuideCard: React.FC<{ guide: PreventionGuide; doctorMode: boolean; onChang
         <span>
           {guide.source_citation}
           {guide.approved_by_name && ` • ${t('approvedBy')} ${drName(guide.approved_by_name)}`}
-          {guide.approved_at && ` • ${new Date(guide.approved_at).toLocaleDateString()}`}
+          {guide.approved_at && ` • ${new Date(guide.approved_at).toLocaleDateString(dateLocale(language))}`}
         </span>
         {doctorMode && (
           <div className="flex gap-1.5">
             {guide.status !== 'approved' && (
               <Button size="sm" variant="secondary" onClick={() => review('approved')}>
-                Approve & publish
+                {t('ft_approvePublish')}
               </Button>
             )}
             {guide.status === 'approved' && (
               <Button size="sm" variant="outline" onClick={() => review('pending_review')}>
-                Unpublish
+                {t('ft_unpublish')}
               </Button>
             )}
             {guide.status !== 'archived' && (
               <Button size="sm" variant="ghost" onClick={() => review('archived')}>
-                Archive
+                {t('ft_archive')}
               </Button>
             )}
           </div>
         )}
       </div>
-      {doctorMode && guide.review_notes && <p className="mt-1 text-[11px] text-amber-800">Review notes: {guide.review_notes}</p>}
+      {doctorMode && guide.review_notes && <p className="mt-1 text-[11px] text-amber-800">{t('ft_reviewNotes', { notes: guide.review_notes })}</p>}
     </Card>
   );
 };
 
 const NewGuideForm: React.FC<{ onDone: (msg: string) => void }> = ({ onDone }) => {
+  const { t } = useAccessibility();
   const [name, setName] = useState('');
   const [nameTa, setNameTa] = useState('');
   const [nameHi, setNameHi] = useState('');
@@ -128,8 +136,8 @@ const NewGuideForm: React.FC<{ onDone: (msg: string) => void }> = ({ onDone }) =
 
   return (
     <Card className="border-sky-200">
-      <h3 className="mb-1 text-sm font-bold text-slate-900">Author a new prevention guide</h3>
-      <p className="mb-3 text-xs text-slate-500">New guides start as “pending review” and are hidden from patients until a verified doctor approves them.</p>
+      <h3 className="mb-1 text-sm font-bold text-slate-900">{t('ft_authorGuide')}</h3>
+      <p className="mb-3 text-xs text-slate-500">{t('ft_authorGuideIntro')}</p>
       <form
         className="grid gap-3 md:grid-cols-2"
         onSubmit={async (e) => {
@@ -146,35 +154,35 @@ const NewGuideForm: React.FC<{ onDone: (msg: string) => void }> = ({ onDone }) =
               keywords: keywords.split(',').map((k) => k.trim()).filter(Boolean),
               source_citation: source,
             });
-            onDone('Guide submitted for review.');
+            onDone(t('ft_guideSubmitted'));
           } catch (error) {
-            setErr(apiError(error, 'Could not create the guide.'));
+            setErr(apiError(error, t('ft_guideCreateFailed')));
           }
         }}
       >
-        <Input label="Disease name (English)" required value={name} onChange={(e) => setName(e.target.value)} />
-        <Select label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <Input label={t('ft_diseaseNameEn')} required value={name} onChange={(e) => setName(e.target.value)} />
+        <Select label={t('ft_category')} value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>
-              {c}
+              {t(`cat_${c}`)}
             </option>
           ))}
         </Select>
-        <Input label="Name in Tamil (optional)" value={nameTa} onChange={(e) => setNameTa(e.target.value)} />
-        <Input label="Name in Hindi (optional)" value={nameHi} onChange={(e) => setNameHi(e.target.value)} />
+        <Input label={t('ft_nameTa')} value={nameTa} onChange={(e) => setNameTa(e.target.value)} />
+        <Input label={t('ft_nameHi')} value={nameHi} onChange={(e) => setNameHi(e.target.value)} />
         <div className="md:col-span-2">
-          <Input label="One-line summary" required minLength={2} value={summary} onChange={(e) => setSummary(e.target.value)} />
+          <Input label={t('ft_oneLineSummary')} required minLength={2} value={summary} onChange={(e) => setSummary(e.target.value)} />
         </div>
         <label className="space-y-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Prevention steps (one per line)
+          {t('ft_preventionSteps')}
           <textarea required rows={5} value={steps} onChange={(e) => setSteps(e.target.value)} className="w-full rounded-lg border border-slate-300 p-2 text-sm font-normal normal-case tracking-normal text-slate-900" />
         </label>
         <label className="space-y-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Warning signs (one per line)
+          {t('ft_warningSignsLines')}
           <textarea rows={5} value={warn} onChange={(e) => setWarn(e.target.value)} className="w-full rounded-lg border border-slate-300 p-2 text-sm font-normal normal-case tracking-normal text-slate-900" />
         </label>
-        <Input label="Search keywords (comma separated)" value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="pink eye, eye flu" />
-        <Input label="Source / guideline" required minLength={3} value={source} onChange={(e) => setSource(e.target.value)} placeholder="WHO / ICMR / NCDC" />
+        <Input label={t('ft_searchKeywords')} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder={t('ft_keywordsPlaceholder')} />
+        <Input label={t('ft_sourceGuideline')} required minLength={3} value={source} onChange={(e) => setSource(e.target.value)} placeholder="WHO / ICMR / NCDC" />
         {err && (
           <div className="md:col-span-2">
             <Alert tone="danger">{err}</Alert>
@@ -182,7 +190,7 @@ const NewGuideForm: React.FC<{ onDone: (msg: string) => void }> = ({ onDone }) =
         )}
         <div className="md:col-span-2">
           <Button type="submit" disabled={slug.length < 3}>
-            <ShieldPlus className="h-4 w-4" /> Submit for review
+            <ShieldPlus className="h-4 w-4" /> {t('ft_submitForReview')}
           </Button>
         </div>
       </form>
@@ -238,7 +246,7 @@ export const PreventionLibrary: React.FC<{ doctorMode?: boolean }> = ({ doctorMo
         </div>
         {doctorMode && (
           <Button variant="outline" size="sm" onClick={() => setShowForm(!showForm)}>
-            <ShieldPlus className="h-4 w-4" /> {showForm ? 'Close form' : 'New guide'}
+            <ShieldPlus className="h-4 w-4" /> {showForm ? t('ft_closeForm') : t('ft_newGuide')}
           </Button>
         )}
       </div>
@@ -248,7 +256,7 @@ export const PreventionLibrary: React.FC<{ doctorMode?: boolean }> = ({ doctorMo
           <div className="flex items-center justify-between gap-2">
             <span>{msg}</span>
             <button className="text-xs font-semibold underline" onClick={() => setMsg(null)}>
-              Dismiss
+              {t('ft_dismiss')}
             </button>
           </div>
         </Alert>
@@ -275,7 +283,7 @@ export const PreventionLibrary: React.FC<{ doctorMode?: boolean }> = ({ doctorMo
               className="w-full rounded-lg border border-slate-300 py-2 pl-8 pr-3 text-sm focus:border-sky-600 focus:outline-none"
             />
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('ft_category')}>
             {['', ...CATEGORIES].map((c) => (
               <button
                 key={c || 'all'}
@@ -291,7 +299,7 @@ export const PreventionLibrary: React.FC<{ doctorMode?: boolean }> = ({ doctorMo
             ))}
           </div>
           {doctorMode && (
-            <div className="flex gap-1.5" role="group" aria-label="Status">
+            <div className="flex gap-1.5" role="group" aria-label={t('ft_status')}>
               {(['pending_review', 'approved', 'archived'] as const).map((s) => (
                 <button
                   key={s}
@@ -302,7 +310,7 @@ export const PreventionLibrary: React.FC<{ doctorMode?: boolean }> = ({ doctorMo
                     statusFilter === s ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700'
                   }`}
                 >
-                  {s.replace('_', ' ')} ({counts[s]})
+                  {guideStatus(t, s)} ({counts[s]})
                 </button>
               ))}
             </div>
@@ -310,9 +318,9 @@ export const PreventionLibrary: React.FC<{ doctorMode?: boolean }> = ({ doctorMo
         </div>
       </Card>
 
-      {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
+      {isLoading && <p className="text-sm text-slate-500">{t('ft_loading')}</p>}
       {!isLoading && filtered.length === 0 && (
-        <p className="text-sm text-slate-500">{doctorMode && statusFilter === 'pending_review' ? 'Nothing waiting for review.' : 'No matching guides.'}</p>
+        <p className="text-sm text-slate-500">{doctorMode && statusFilter === 'pending_review' ? t('ft_nothingToReview') : t('ft_noMatchingGuides')}</p>
       )}
       <div className="grid gap-4">
         {filtered.map((g) => (

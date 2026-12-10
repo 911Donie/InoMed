@@ -8,8 +8,14 @@ import { api } from '../services/api';
 import { Alert, Badge, Button, Card, StatCard } from '../components/ui/Primitives';
 
 export const AdminPortal: React.FC = () => {
-  const { t } = useAccessibility();
+  const { t, language } = useAccessibility();
   const qc = useQueryClient();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+  const label = (prefix: string, v: string) => {
+    const k = prefix + v;
+    const s = t(k);
+    return s === k ? v : s;
+  };
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const { data: overview } = useQuery<any>({
@@ -46,17 +52,17 @@ export const AdminPortal: React.FC = () => {
   ];
 
   return (
-    <PortalLayout portalTitle="System Admin Portal" navItems={navItems}>
+    <PortalLayout portalTitle={t('ad_portal_title')} navItems={navItems}>
       <div className="mb-4">
-        <Alert tone="info" title="Clinical Privacy Isolation Active">
-          {overview?.clinical_access_notice || 'System administrators do not have unrestricted access to clinical records.'}
+        <Alert tone="info" title={t('ad_privacy_title')}>
+          {(language === 'en' && overview?.clinical_access_notice) || t('ad_access_notice')}
         </Alert>
       </div>
 
       {feedback && (
         <div className="mb-4 flex items-center justify-between rounded-lg border border-sky-200 bg-sky-50 px-4 py-2 text-sm">
           <span>{feedback}</span>
-          <button onClick={() => setFeedback(null)} className="text-xs underline">Dismiss</button>
+          <button onClick={() => setFeedback(null)} className="text-xs underline">{t('ad_dismiss')}</button>
         </div>
       )}
 
@@ -65,10 +71,10 @@ export const AdminPortal: React.FC = () => {
           index
           element={
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard label="Total Accounts" value={overview?.total_users ?? 0} icon={<Users className="h-5 w-5" />} />
-              <StatCard label="Pending Doctor Approvals" value={overview?.pending_doctor_verifications ?? 0} icon={<CheckSquare className="h-5 w-5" />} />
-              <StatCard label="Pending Hospitals" value={overview?.pending_hospitals ?? 0} icon={<Building2 className="h-5 w-5" />} />
-              <StatCard label="Access Denials Logged" value={overview?.security_denials_count ?? 0} icon={<ShieldAlert className="h-5 w-5" />} />
+              <StatCard label={t('ad_stat_total_accounts')} value={overview?.total_users ?? 0} icon={<Users className="h-5 w-5" />} />
+              <StatCard label={t('ad_stat_pending_doctors')} value={overview?.pending_doctor_verifications ?? 0} icon={<CheckSquare className="h-5 w-5" />} />
+              <StatCard label={t('ad_stat_pending_hospitals')} value={overview?.pending_hospitals ?? 0} icon={<Building2 className="h-5 w-5" />} />
+              <StatCard label={t('ad_stat_denials')} value={overview?.security_denials_count ?? 0} icon={<ShieldAlert className="h-5 w-5" />} />
             </div>
           }
         />
@@ -77,18 +83,18 @@ export const AdminPortal: React.FC = () => {
           path="verifications"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">Doctor Credential Verification Queue</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('ad_verif_title')}</h2>
               <div className="space-y-3">
                 {verifications.map((v) => (
                   <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm">
                     <div>
                       <p className="font-bold text-slate-900">{v.doctor_name} — {v.specialisation}</p>
                       <p className="text-xs text-slate-600">
-                        License: <span className="font-mono">{v.submitted_license_number}</span> ({v.submitted_authority}) • {v.qualifications}
+                        {t('ad_license')}: <span className="font-mono">{v.submitted_license_number}</span> ({v.submitted_authority}) • {v.qualifications}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={v.status === 'approved' ? 'green' : v.status === 'rejected' ? 'red' : 'amber'}>{v.status}</Badge>
+                      <Badge tone={v.status === 'approved' ? 'green' : v.status === 'rejected' ? 'red' : 'amber'}>{label('ad_vstatus_', v.status)}</Badge>
                       {v.status === 'pending' && (
                         <>
                           <Button
@@ -99,12 +105,12 @@ export const AdminPortal: React.FC = () => {
                                 decision: 'approved',
                                 review_notes: 'Credentials verified by system administrator.',
                               });
-                              setFeedback(`Approved ${v.doctor_name}.`);
+                              setFeedback(t('ad_approved_feedback', { name: v.doctor_name }));
                               qc.invalidateQueries({ queryKey: ['admin-verifications'] });
                               qc.invalidateQueries({ queryKey: ['admin-overview'] });
                             }}
                           >
-                            Approve
+                            {t('ad_approve')}
                           </Button>
                           <Button
                             size="sm"
@@ -117,7 +123,7 @@ export const AdminPortal: React.FC = () => {
                               qc.invalidateQueries({ queryKey: ['admin-verifications'] });
                             }}
                           >
-                            Reject
+                            {t('ad_reject')}
                           </Button>
                         </>
                       )}
@@ -133,16 +139,16 @@ export const AdminPortal: React.FC = () => {
           path="users"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">Account Management</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('ad_users_title')}</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-200 text-slate-500">
                     <tr>
-                      <th className="py-2">Name</th>
-                      <th className="py-2">Email</th>
-                      <th className="py-2">Role</th>
-                      <th className="py-2">Status</th>
-                      <th className="py-2">Action</th>
+                      <th className="py-2">{t('ad_col_name')}</th>
+                      <th className="py-2">{t('ad_col_email')}</th>
+                      <th className="py-2">{t('ad_col_role')}</th>
+                      <th className="py-2">{t('ad_col_status')}</th>
+                      <th className="py-2">{t('ad_col_action')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -150,8 +156,8 @@ export const AdminPortal: React.FC = () => {
                       <tr key={u.id} className="border-b border-slate-100">
                         <td className="py-2 font-semibold">{u.full_name}</td>
                         <td className="py-2">{u.email}</td>
-                        <td className="py-2"><Badge tone="blue">{u.role}</Badge></td>
-                        <td className="py-2"><Badge tone={u.status === 'active' ? 'green' : 'red'}>{u.status}</Badge></td>
+                        <td className="py-2"><Badge tone="blue">{label('ad_role_', u.role)}</Badge></td>
+                        <td className="py-2"><Badge tone={u.status === 'active' ? 'green' : 'red'}>{label('ad_ustatus_', u.status)}</Badge></td>
                         <td className="py-2">
                           <Button
                             size="sm"
@@ -165,7 +171,7 @@ export const AdminPortal: React.FC = () => {
                               qc.invalidateQueries({ queryKey: ['admin-users'] });
                             }}
                           >
-                            {u.status === 'active' ? 'Suspend' : 'Activate'}
+                            {u.status === 'active' ? t('ad_suspend') : t('ad_activate')}
                           </Button>
                         </td>
                       </tr>
@@ -181,7 +187,7 @@ export const AdminPortal: React.FC = () => {
           path="hospitals"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">Hospital Registrations</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('ad_hospitals_title')}</h2>
               <div className="space-y-3">
                 {hospitals.map((h) => (
                   <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
@@ -190,7 +196,7 @@ export const AdminPortal: React.FC = () => {
                       <p className="text-xs text-slate-600">{h.registration_number} • {h.city}, {h.state}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={h.verification_status === 'approved' ? 'green' : 'amber'}>{h.verification_status}</Badge>
+                      <Badge tone={h.verification_status === 'approved' ? 'green' : 'amber'}>{label('ad_vstatus_', h.verification_status)}</Badge>
                       {h.verification_status === 'pending' && (
                         <Button
                           size="sm"
@@ -200,7 +206,7 @@ export const AdminPortal: React.FC = () => {
                             qc.invalidateQueries({ queryKey: ['admin-hospitals'] });
                           }}
                         >
-                          Approve Hospital
+                          {t('ad_approve_hospital')}
                         </Button>
                       )}
                     </div>
@@ -215,26 +221,26 @@ export const AdminPortal: React.FC = () => {
           path="security"
           element={
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">Security Events & Audit Metadata</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('ad_security_title')}</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-200 text-slate-500">
                     <tr>
-                      <th className="py-2">Time</th>
-                      <th className="py-2">Actor Role</th>
-                      <th className="py-2">Event</th>
-                      <th className="py-2">Action</th>
-                      <th className="py-2">Outcome</th>
+                      <th className="py-2">{t('ad_col_time')}</th>
+                      <th className="py-2">{t('ad_col_actor_role')}</th>
+                      <th className="py-2">{t('ad_col_event')}</th>
+                      <th className="py-2">{t('ad_col_action')}</th>
+                      <th className="py-2">{t('ad_col_outcome')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {securityEvents.map((ev) => (
                       <tr key={ev.id} className="border-b border-slate-100">
-                        <td className="py-2">{new Date(ev.created_at).toLocaleString()}</td>
-                        <td className="py-2">{ev.actor_role}</td>
+                        <td className="py-2">{new Date(ev.created_at).toLocaleString(locale)}</td>
+                        <td className="py-2">{ev.actor_role ? label('ad_role_', ev.actor_role) : ev.actor_role}</td>
                         <td className="py-2 font-medium">{ev.event_type}</td>
                         <td className="py-2">{ev.action}</td>
-                        <td className="py-2"><Badge tone={ev.outcome === 'success' ? 'green' : 'red'}>{ev.outcome}</Badge></td>
+                        <td className="py-2"><Badge tone={ev.outcome === 'success' ? 'green' : 'red'}>{label('ad_outcome_', ev.outcome)}</Badge></td>
                       </tr>
                     ))}
                   </tbody>

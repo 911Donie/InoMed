@@ -16,7 +16,10 @@ export const TriageBadge: React.FC<{ level: TriageLevel }> = ({ level }) => {
   return <Badge tone={LEVEL_TONE[level]}>{t(`level_${level}`)}</Badge>;
 };
 
-export const apiError = (err: any, fallback: string): string => {
+/** Locale for toLocaleString()/toLocaleDateString() matching the UI language. */
+export const dateLocale = (language: string): string => (language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-IN');
+
+export const apiError =(err: any, fallback: string): string => {
   const detail = err?.response?.data?.detail;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail) && detail[0]?.msg) return detail.map((d: any) => d.msg).join('; ');

@@ -36,7 +36,7 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
       qc.invalidateQueries({ queryKey: ['med-schedule'] });
       qc.invalidateQueries({ queryKey: ['adherence', patientId] });
     } catch (err) {
-      setError(apiError(err, 'Could not record the dose.'));
+      setError(apiError(err, t('ft_doseRecordFailed')));
     }
   };
 
@@ -57,12 +57,12 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
         <Card>
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t('adherence7d')}</p>
           <p className="mt-1 text-2xl font-bold text-slate-900">{adherence?.overall_percent != null ? `${adherence.overall_percent}%` : '—'}</p>
-          <p className="mt-1 text-xs text-slate-500">Shared with your doctor to guide follow-ups.</p>
+          <p className="mt-1 text-xs text-slate-500">{t('ft_adherenceShared')}</p>
         </Card>
       </div>
 
       {error && <Alert tone="danger">{error}</Alert>}
-      {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
+      {isLoading && <p className="text-sm text-slate-500">{t('ft_loading')}</p>}
       {schedule && schedule.items.length === 0 && <Alert tone="info">{t('noActiveMeds')}</Alert>}
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -92,7 +92,7 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
               <button
                 type="button"
                 aria-expanded={expanded === m.prescription_item_id}
-                aria-label="Medicine details"
+                aria-label={t('ft_medicineDetails')}
                 onClick={() => setExpanded(expanded === m.prescription_item_id ? null : m.prescription_item_id)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
               >
@@ -122,14 +122,14 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
                 )}
                 {m.special_instructions && (
                   <div>
-                    <dt className="font-semibold text-slate-900">Instructions</dt>
+                    <dt className="font-semibold text-slate-900">{t('ft_instructions')}</dt>
                     <dd>{m.special_instructions}</dd>
                   </div>
                 )}
                 <div className="text-slate-500">
                   {m.start_date} → {m.end_date} • {m.route}
                 </div>
-                {!m.side_effects && !m.precautions && !m.special_instructions && <p>No extra details were added by your doctor.</p>}
+                {!m.side_effects && !m.precautions && !m.special_instructions && <p>{t('ft_noExtraDetails')}</p>}
               </dl>
             )}
 
@@ -158,7 +158,7 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
                       type="button"
                       className="font-semibold underline-offset-2 hover:underline"
                       onClick={() => mark(m.prescription_item_id, s.slot, s.status === 'taken' ? 'skipped' : 'taken')}
-                      title="Change"
+                      title={t('ft_change')}
                     >
                       {s.status === 'taken' ? `✓ ${t('taken')}` : t('skipped')}
                     </button>

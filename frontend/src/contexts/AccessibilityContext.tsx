@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Entry, SCREEN_STRINGS } from '../i18n';
 
 export type Language = 'en' | 'ta' | 'hi';
 
@@ -8,9 +9,7 @@ export const LANGUAGES: { code: Language; label: string; native: string }[] = [
   { code: 'hi', label: 'Hindi', native: 'हिन्दी' },
 ];
 
-type Entry = { en: string; ta: string; hi: string };
-
-const TRANSLATIONS: Record<string, Entry> = {
+const CORE_TRANSLATIONS: Record<string, Entry> = {
   appTitle: { en: 'InoMed', ta: 'இனோமெட்', hi: 'इनोमेड' },
   tagline: {
     en: 'Unified patient–doctor portal for records, prevention & follow-ups',
@@ -146,6 +145,9 @@ const TRANSLATIONS: Record<string, Entry> = {
   print: { en: 'Print', ta: 'அச்சிடு', hi: 'प्रिंट' },
 };
 
+// Shared strings above; per-screen strings live in src/i18n/*.ts.
+const TRANSLATIONS: Record<string, Entry> = { ...CORE_TRANSLATIONS, ...SCREEN_STRINGS };
+
 const CHAT_SUGGESTIONS: Record<Language, string[]> = {
   en: ['How do I prevent a common cold?', 'What are my current medicines?', 'When is my next appointment?', 'How can I avoid dengue?'],
   ta: ['சளியை எப்படித் தடுப்பது?', 'என் மருந்துகள் என்ன?', 'என் நியமனம் எப்போது?', 'டெங்குவை எப்படித் தவிர்ப்பது?'],
@@ -161,7 +163,8 @@ interface AccessibilityContextValue {
   setLargeText: (v: boolean) => void;
   highContrast: boolean;
   setHighContrast: (v: boolean) => void;
-  t: (key: string) => string;
+  /** Translate a key; {placeholders} in the text are filled from `vars`. */
+  t: (key: string, vars?: Record<string, string | number>) => string;
   /** Picks the current language from a {en, ta, hi} object, falling back to English. */
   pick: <T,>(value: Partial<Record<Language, T>> | null | undefined) => T | undefined;
   chatSuggestions: string[];
@@ -213,7 +216,10 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     document.documentElement.classList.toggle('high-contrast', highContrast);
   }, [highContrast]);
 
-  const t = (key: string) => TRANSLATIONS[key]?.[language] || TRANSLATIONS[key]?.en || key;
+  const t = (key: string, vars?: Record<string, string | number>) => {
+    const text = TRANSLATIONS[key]?.[language] || TRANSLATIONS[key]?.en || key;
+    return vars ? text.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m)) : text;
+  };
   const pick = <T,>(value: Partial<Record<Language, T>> | null | undefined): T | undefined =>
     value ? value[language] ?? value.en : undefined;
 

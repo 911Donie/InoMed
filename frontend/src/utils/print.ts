@@ -10,10 +10,14 @@ export const escapeHtml = (value: unknown): string =>
  * Opens a clean, printable page. All interpolated values must already be escaped with escapeHtml.
  * Returns false if the browser blocked the pop-up.
  */
-export const printHtml = (title: string, bodyHtml: string): boolean => {
+export const printHtml = (
+  title: string,
+  bodyHtml: string,
+  opts: { lang?: string; printLabel?: string } = {}
+): boolean => {
   const win = window.open('', '_blank', 'width=820,height=900');
   if (!win) return false;
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+  win.document.write(`<!doctype html><html lang="${escapeHtml(opts.lang || 'en')}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Tamil","Noto Sans Devanagari",sans-serif;color:#0f172a;margin:32px;line-height:1.45}
   h1{font-size:20px;margin:0 0 4px} h2{font-size:14px;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.04em;color:#0369a1}
@@ -24,7 +28,7 @@ export const printHtml = (title: string, bodyHtml: string): boolean => {
   .brand{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #0369a1;padding-bottom:8px;margin-bottom:12px}
   @media print{body{margin:12mm}.noprint{display:none}}
 </style></head><body>${bodyHtml}
-<p class="noprint" style="margin-top:24px"><button onclick="window.print()">Print</button></p>
+<p class="noprint" style="margin-top:24px"><button onclick="window.print()">${escapeHtml(opts.printLabel || 'Print')}</button></p>
 </body></html>`);
   win.document.close();
   win.focus();

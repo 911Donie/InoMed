@@ -64,7 +64,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
         },
       ]);
     } catch (err) {
-      setMessages((m) => [...m, { role: 'bot', text: apiError(err, 'The assistant is unavailable right now.') }]);
+      setMessages((m) => [...m, { role: 'bot', text: apiError(err, t('ft_assistantUnavailable')) }]);
     } finally {
       setBusy(false);
     }

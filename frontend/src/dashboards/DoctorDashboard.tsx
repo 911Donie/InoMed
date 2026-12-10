@@ -57,8 +57,15 @@ const toEditable = (i: PrescriptionItem): EditableItem => ({
 
 export const DoctorPortal: React.FC = () => {
   const { user } = useAuth();
-  const { t, lowBandwidth } = useAccessibility();
+  const { t, lowBandwidth, language } = useAccessibility();
   const qc = useQueryClient();
+  const locale = language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+  // Translate an API enum value when a key exists; otherwise show the raw value.
+  const label = (prefix: string, v: string) => {
+    const k = prefix + v;
+    const s = t(k);
+    return s === k ? v : s;
+  };
 
   const isVerified = user?.doctor_verification_status === 'approved';
   const location = useLocation();
@@ -161,7 +168,7 @@ export const DoctorPortal: React.FC = () => {
     { to: '/doctor', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
     { to: '/doctor/ehr', label: t('clinicalWorkspace'), icon: <ClipboardList className="h-4 w-4" /> },
     { to: '/doctor/prescriptions', label: t('prescriptions'), icon: <Pill className="h-4 w-4" /> },
-    { to: '/doctor/ai-review', label: 'AI & Risk Review', icon: <Bot className="h-4 w-4" /> },
+    { to: '/doctor/ai-review', label: t('dr_nav_ai_review'), icon: <Bot className="h-4 w-4" /> },
     { to: '/doctor/symptoms', label: t('symptomAlerts'), icon: <BellRing className="h-4 w-4" /> },
     { to: '/doctor/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
     { to: '/doctor/prevention', label: t('preventionReview'), icon: <BookOpenCheck className="h-4 w-4" /> },
@@ -171,17 +178,17 @@ export const DoctorPortal: React.FC = () => {
 
   if (!isVerified) {
     return (
-      <PortalLayout portalTitle="Doctor Portal" navItems={navItems}>
+      <PortalLayout portalTitle={t('dr_portal_title')} navItems={navItems}>
         <Card className="mx-auto max-w-xl">
           <div className="flex items-center gap-3 text-amber-700">
             <ShieldAlert className="h-6 w-6" />
-            <h1 className="text-lg font-bold">Doctor Credential Verification Required</h1>
+            <h1 className="text-lg font-bold">{t('dr_verify_title')}</h1>
           </div>
           <p className="mt-2 text-sm text-slate-600">
-            Current Verification Status: <Badge tone="amber">{user?.doctor_verification_status || 'pending'}</Badge>
+            {t('dr_verify_status')} <Badge tone="amber">{label('dr_verif_', user?.doctor_verification_status || 'pending')}</Badge>
           </p>
           <p className="mt-3 text-sm text-slate-700">
-            Clinical EHR access, prescription authoring, and patient communications are strictly blocked on the server until a System Administrator or Hospital Administrator verifies and approves your medical license.
+            {t('dr_verify_body')}
           </p>
         </Card>
       </PortalLayout>
@@ -189,7 +196,7 @@ export const DoctorPortal: React.FC = () => {
   }
 
   const vitalChartData = (ehr?.vital_measurements || []).map((v) => ({
-    date: new Date(v.measured_at).toLocaleDateString(),
+    date: new Date(v.measured_at).toLocaleDateString(locale),
     systolic: v.systolic_bp,
     diastolic: v.diastolic_bp,
     glucose: v.blood_glucose_mg_dl,
@@ -200,15 +207,15 @@ export const DoctorPortal: React.FC = () => {
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-[200px]">
           <Input
-            label="Search Authorised Patients (Name or MRN)"
-            placeholder="Search within your care scope..."
+            label={t('dr_search_label')}
+            placeholder={t('dr_search_placeholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <div className="flex-1 min-w-[240px]">
           <Select
-            label="Active Patient Context"
+            label={t('dr_active_patient')}
             value={activePatientId || ''}
             onChange={(e) => setSelectedPatientId(e.target.value)}
           >
@@ -224,11 +231,11 @@ export const DoctorPortal: React.FC = () => {
   );
 
   return (
-    <PortalLayout portalTitle="Doctor Portal" navItems={navItems}>
+    <PortalLayout portalTitle={t('dr_portal_title')} navItems={navItems}>
       {feedback && (
         <div className="mb-4 flex items-center justify-between rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900">
           <span>{feedback}</span>
-          <button onClick={() => setFeedback(null)} className="text-xs font-semibold underline">Dismiss</button>
+          <button onClick={() => setFeedback(null)} className="text-xs font-semibold underline">{t('dr_dismiss')}</button>
         </div>
       )}
 
@@ -240,16 +247,16 @@ export const DoctorPortal: React.FC = () => {
           element={
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <StatCard label="Authorised Patients" value={patients.length} icon={<Users className="h-5 w-5" />} />
-                <StatCard label="Open Symptom Alerts" value={openSymptomAlerts.length} icon={<BellRing className="h-5 w-5" />} />
-                <StatCard label="Scheduled Appointments" value={appointments.filter((a) => a.status === 'scheduled').length} icon={<Calendar className="h-5 w-5" />} />
+                <StatCard label={t('dr_stat_patients')} value={patients.length} icon={<Users className="h-5 w-5" />} />
+                <StatCard label={t('dr_stat_open_alerts')} value={openSymptomAlerts.length} icon={<BellRing className="h-5 w-5" />} />
+                <StatCard label={t('dr_stat_scheduled')} value={appointments.filter((a) => a.status === 'scheduled').length} icon={<Calendar className="h-5 w-5" />} />
                 <StatCard
-                  label="Risk Alerts Requiring Review"
+                  label={t('dr_stat_risk_review')}
                   value={(riskData?.indicators || []).filter((i) => i.clinician_review_required).length}
                   icon={<ShieldAlert className="h-5 w-5" />}
                 />
                 <StatCard
-                  label="Open Correction Requests"
+                  label={t('dr_stat_corrections')}
                   value={(ehr?.correction_requests || []).filter((c) => c.status === 'open').length}
                   icon={<CheckCircle2 className="h-5 w-5" />}
                 />
@@ -259,32 +266,32 @@ export const DoctorPortal: React.FC = () => {
                 <div className="grid gap-6 lg:grid-cols-2">
                   <Card>
                     <h2 className="mb-3 text-base font-bold text-slate-900">
-                      Patient Overview: {ehr.patient.full_name}
+                      {t('dr_patient_overview', { name: ehr.patient.full_name })}
                     </h2>
                     <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
-                      <p><strong>MRN:</strong> {ehr.patient.medical_record_number}</p>
-                      <p><strong>Blood Group:</strong> {ehr.patient.blood_group}</p>
-                      <p><strong>DOB:</strong> {ehr.patient.date_of_birth || 'Not recorded'}</p>
-                      <p><strong>Sex:</strong> {ehr.patient.biological_sex}</p>
+                      <p><strong>{t('dr_mrn')}</strong> {ehr.patient.medical_record_number}</p>
+                      <p><strong>{t('dr_blood_group')}</strong> {ehr.patient.blood_group}</p>
+                      <p><strong>{t('dr_dob')}</strong> {ehr.patient.date_of_birth || t('dr_not_recorded')}</p>
+                      <p><strong>{t('dr_sex')}</strong> {ehr.patient.biological_sex}</p>
                     </div>
                     <div className="mt-3">
-                      <p className="text-xs font-bold text-rose-700">Allergies:</p>
+                      <p className="text-xs font-bold text-rose-700">{t('dr_allergies')}</p>
                       <p className="text-xs text-slate-700">
-                        {ehr.allergies.map((a) => `${a.allergen} (${a.reaction})`).join(', ') || 'None recorded'}
+                        {ehr.allergies.map((a) => `${a.allergen} (${a.reaction})`).join(', ') || t('dr_none_recorded')}
                       </p>
                     </div>
                     <div className="mt-3">
-                      <p className="text-xs font-bold text-slate-800">Active Diagnoses:</p>
+                      <p className="text-xs font-bold text-slate-800">{t('dr_active_diagnoses')}</p>
                       <ul className="mt-1 list-disc pl-4 text-xs text-slate-700">
                         {ehr.diagnoses.map((d) => (
-                          <li key={d.id}>{d.condition_name} ({d.icd10_code || 'Uncoded'}) — {d.diagnosed_date}</li>
+                          <li key={d.id}>{d.condition_name} ({d.icd10_code || t('dr_uncoded')}) — {d.diagnosed_date}</li>
                         ))}
                       </ul>
                     </div>
                   </Card>
 
                   <Card>
-                    <h2 className="mb-3 text-base font-bold text-slate-900">Historical Vital Comparison</h2>
+                    <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_vitals_title')}</h2>
                     {vitalChartData.length > 0 && !lowBandwidth ? (
                       <div className="h-56 w-full">
                         <ResponsiveContainer width="100%" height="100%">
@@ -294,14 +301,14 @@ export const DoctorPortal: React.FC = () => {
                             <YAxis tick={{ fontSize: 11 }} />
                             <Tooltip />
                             <Legend />
-                            <Line type="monotone" dataKey="systolic" name="Systolic BP" stroke="#0369a1" strokeWidth={2} />
-                            <Line type="monotone" dataKey="glucose" name="Glucose" stroke="#d97706" strokeWidth={2} />
+                            <Line type="monotone" dataKey="systolic" name={t('dr_systolic_bp')} stroke="#0369a1" strokeWidth={2} />
+                            <Line type="monotone" dataKey="glucose" name={t('dr_glucose')} stroke="#d97706" strokeWidth={2} />
                           </LineChart>
                         </ResponsiveContainer>
                       </div>
                     ) : (
                       <p className="text-xs text-slate-500">
-                        {vitalChartData.length === 0 ? 'No vitals recorded.' : 'Low-bandwidth mode enabled; check table in Clinical Workspace.'}
+                        {vitalChartData.length === 0 ? t('dr_no_vitals') : t('dr_low_bandwidth_vitals')}
                       </p>
                     )}
                   </Card>
@@ -321,7 +328,7 @@ export const DoctorPortal: React.FC = () => {
                 <div className="grid gap-6 lg:grid-cols-3">
                   {/* Author Clinical Note / Consultation / Diagnosis */}
                   <Card>
-                    <h3 className="mb-3 text-sm font-bold text-slate-900">Add Clinical Record (Signed v1)</h3>
+                    <h3 className="mb-3 text-sm font-bold text-slate-900">{t('dr_add_record_title')}</h3>
                     <form
                       className="space-y-2.5"
                       onSubmit={async (e) => {
@@ -335,24 +342,24 @@ export const DoctorPortal: React.FC = () => {
                         });
                         setNoteTitle('');
                         setNoteSummary('');
-                        setFeedback('Finalised clinical record created (v1).');
+                        setFeedback(t('dr_fb_record_created'));
                         qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
                       }}
                     >
-                      <Input label="Record Title" required value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} />
+                      <Input label={t('dr_record_title')} required value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} />
                       <textarea
                         className="w-full rounded-lg border border-slate-300 p-2 text-xs"
                         rows={3}
                         required
-                        placeholder="Clinical summary..."
+                        placeholder={t('dr_clinical_summary_ph')}
                         value={noteSummary}
                         onChange={(e) => setNoteSummary(e.target.value)}
                       />
-                      <Button type="submit" size="sm" className="w-full">Sign & Finalise Record</Button>
+                      <Button type="submit" size="sm" className="w-full">{t('dr_sign_finalise')}</Button>
                     </form>
 
                     <hr className="my-4 border-slate-200" />
-                    <h3 className="mb-2 text-sm font-bold text-slate-900">Add Consultation & Diagnosis</h3>
+                    <h3 className="mb-2 text-sm font-bold text-slate-900">{t('dr_add_consult_title')}</h3>
                     <form
                       className="space-y-2"
                       onSubmit={async (e) => {
@@ -373,36 +380,42 @@ export const DoctorPortal: React.FC = () => {
                         setConsultComplaint('');
                         setConsultNotes('');
                         setDiagCondition('');
-                        setFeedback('Consultation and diagnosis recorded.');
+                        setFeedback(t('dr_fb_consult_saved'));
                         qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
                       }}
                     >
-                      <Input label="Chief Complaint" required value={consultComplaint} onChange={(e) => setConsultComplaint(e.target.value)} />
-                      <Input label="Clinical Notes" required value={consultNotes} onChange={(e) => setConsultNotes(e.target.value)} />
-                      <Input label="Diagnosis (Optional)" value={diagCondition} onChange={(e) => setDiagCondition(e.target.value)} />
-                      <Input label="ICD-10 Code (Optional)" value={diagCode} onChange={(e) => setDiagCode(e.target.value)} />
-                      <Button type="submit" size="sm" variant="secondary" className="w-full">Save Consultation</Button>
+                      <Input label={t('dr_chief_complaint')} required value={consultComplaint} onChange={(e) => setConsultComplaint(e.target.value)} />
+                      <Input label={t('dr_clinical_notes')} required value={consultNotes} onChange={(e) => setConsultNotes(e.target.value)} />
+                      <Input label={t('dr_diagnosis_optional')} value={diagCondition} onChange={(e) => setDiagCondition(e.target.value)} />
+                      <Input label={t('dr_icd_optional')} value={diagCode} onChange={(e) => setDiagCode(e.target.value)} />
+                      <Button type="submit" size="sm" variant="secondary" className="w-full">{t('dr_save_consult')}</Button>
                     </form>
                   </Card>
 
                   {/* Records, Correction Requests, Document Upload & Audit */}
                   <div className="space-y-4 lg:col-span-2">
                     <Card>
-                      <h3 className="mb-3 text-base font-bold text-slate-900">Medical Records (Author-Owned & Versioned)</h3>
+                      <h3 className="mb-3 text-base font-bold text-slate-900">{t('dr_records_title')}</h3>
                       <div className="space-y-3">
                         {ehr.medical_records.map((rec) => (
                           <div key={rec.id} className="rounded-lg border border-slate-200 p-3 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <p className="text-sm font-bold text-slate-900">{rec.title}</p>
-                                <p className="text-slate-500">Author: {drName(rec.creator_doctor_name)} • Version {rec.version_number} ({rec.status})</p>
+                                <p className="text-slate-500">
+                                  {t('dr_record_meta', {
+                                    author: drName(rec.creator_doctor_name),
+                                    version: rec.version_number,
+                                    status: label('dr_record_status_', rec.status),
+                                  })}
+                                </p>
                               </div>
                               <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={async () => {
-                                  const reason = window.prompt('Enter clinical amendment reason:');
-                                  const updatedSummary = window.prompt('Enter updated clinical summary:', rec.summary);
+                                  const reason = window.prompt(t('dr_prompt_amend_reason'));
+                                  const updatedSummary = window.prompt(t('dr_prompt_updated_summary'), rec.summary);
                                   if (!reason || !updatedSummary) return;
                                   try {
                                     await api.post(`/medical-records/${rec.id}/amend`, {
@@ -410,14 +423,14 @@ export const DoctorPortal: React.FC = () => {
                                       clinical_content: rec.clinical_content,
                                       amendment_reason: reason,
                                     });
-                                    setFeedback('Record amended (new immutable version created).');
+                                    setFeedback(t('dr_fb_record_amended'));
                                     qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
                                   } catch (err: any) {
-                                    setFeedback(err.response?.data?.detail || 'Amendment blocked by permission rules.');
+                                    setFeedback(err.response?.data?.detail || t('dr_err_amend_blocked'));
                                   }
                                 }}
                               >
-                                Amend (New Version)
+                                {t('dr_amend_new_version')}
                               </Button>
                             </div>
                             <p className="mt-2 text-slate-700">{rec.summary}</p>
@@ -427,7 +440,7 @@ export const DoctorPortal: React.FC = () => {
                     </Card>
 
                     <Card>
-                      <h3 className="mb-2 text-sm font-bold text-slate-900">Upload Clinician-Verified Medical Report</h3>
+                      <h3 className="mb-2 text-sm font-bold text-slate-900">{t('dr_upload_title')}</h3>
                       <form
                         className="flex flex-wrap items-end gap-2"
                         onSubmit={async (e) => {
@@ -442,28 +455,28 @@ export const DoctorPortal: React.FC = () => {
                             await api.post('/documents/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
                             setReportTitle('');
                             setReportFile(null);
-                            setFeedback('Encrypted clinician-verified report uploaded.');
+                            setFeedback(t('dr_fb_upload_ok'));
                             qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
                           } catch (err: any) {
-                            setFeedback(err.response?.data?.detail || 'Upload failed.');
+                            setFeedback(err.response?.data?.detail || t('dr_err_upload_failed'));
                           }
                         }}
                       >
                         <div className="flex-1 min-w-[180px]">
-                          <Input label="Report Title" required value={reportTitle} onChange={(e) => setReportTitle(e.target.value)} />
+                          <Input label={t('dr_report_title')} required value={reportTitle} onChange={(e) => setReportTitle(e.target.value)} />
                         </div>
                         <input type="file" accept=".pdf,.png,.jpg,.jpeg" required onChange={(e) => setReportFile(e.target.files?.[0] || null)} className="text-xs" />
-                        <Button type="submit" size="sm"><FilePlus className="h-4 w-4" /> Upload</Button>
+                        <Button type="submit" size="sm"><FilePlus className="h-4 w-4" /> {t('dr_upload')}</Button>
                       </form>
                     </Card>
 
                     <Card>
-                      <h3 className="mb-2 text-sm font-bold text-slate-900">Patient Record Audit Trail</h3>
+                      <h3 className="mb-2 text-sm font-bold text-slate-900">{t('dr_audit_title')}</h3>
                       <div className="max-h-48 overflow-y-auto space-y-1.5 text-xs">
                         {patientAudit.map((a) => (
                           <div key={a.id} className="flex justify-between border-b border-slate-100 py-1">
                             <span>{a.actor_name} — {a.event_type} ({a.action})</span>
-                            <Badge tone={a.outcome === 'success' ? 'green' : 'red'}>{a.outcome}</Badge>
+                            <Badge tone={a.outcome === 'success' ? 'green' : 'red'}>{label('dr_outcome_', a.outcome)}</Badge>
                           </div>
                         ))}
                       </div>
@@ -472,7 +485,7 @@ export const DoctorPortal: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-slate-500">Select an assigned patient.</p>
+              <p className="text-sm text-slate-500">{t('dr_select_patient')}</p>
             )
           }
         />
@@ -483,7 +496,7 @@ export const DoctorPortal: React.FC = () => {
             ehr ? (
               <div className="grid gap-6 lg:grid-cols-3">
                 <Card>
-                  <h2 className="mb-3 text-base font-bold text-slate-900">Create Digital Prescription</h2>
+                  <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_rx_create_title')}</h2>
                   <form
                     className="space-y-2.5"
                     onSubmit={async (e) => {
@@ -514,19 +527,19 @@ export const DoctorPortal: React.FC = () => {
                         setMedPurpose('');
                         setMedSideEffects('');
                         setMedPrecautions('');
-                        setFeedback('Digitally signed prescription created.');
+                        setFeedback(t('dr_fb_rx_created'));
                         qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
                       } catch (err) {
-                        setFeedback(apiError(err, 'Prescription could not be created.'));
+                        setFeedback(apiError(err, t('dr_err_rx_create')));
                       }
                     }}
                   >
-                    <Input label="Diagnosis Reference" required value={rxDiagnosis} onChange={(e) => setRxDiagnosis(e.target.value)} />
-                    <Input label="Medication Name" required value={medName} onChange={(e) => setMedName(e.target.value)} />
-                    <Input label="Dosage" required value={medDosage} onChange={(e) => setMedDosage(e.target.value)} placeholder="e.g., 5 mg" />
-                    <Input label="Frequency" required value={medFreq} onChange={(e) => setMedFreq(e.target.value)} />
-                    <Input label="Duration (Days)" type="number" required value={medDays} onChange={(e) => setMedDays(e.target.value)} />
-                    <Input label={t('purpose')} value={medPurpose} onChange={(e) => setMedPurpose(e.target.value)} placeholder="e.g., Controls blood pressure" />
+                    <Input label={t('dr_diagnosis_reference')} required value={rxDiagnosis} onChange={(e) => setRxDiagnosis(e.target.value)} />
+                    <Input label={t('dr_medication_name')} required value={medName} onChange={(e) => setMedName(e.target.value)} />
+                    <Input label={t('dr_dosage')} required value={medDosage} onChange={(e) => setMedDosage(e.target.value)} placeholder={t('dr_dosage_ph')} />
+                    <Input label={t('dr_frequency')} required value={medFreq} onChange={(e) => setMedFreq(e.target.value)} />
+                    <Input label={t('dr_duration_days')} type="number" required value={medDays} onChange={(e) => setMedDays(e.target.value)} />
+                    <Input label={t('purpose')} value={medPurpose} onChange={(e) => setMedPurpose(e.target.value)} placeholder={t('dr_purpose_ph')} />
                     <Select label={t('foodTiming')} value={medFood} onChange={(e) => setMedFood(e.target.value)}>
                       {FOOD_OPTIONS.map((f) => (
                         <option key={f} value={f}>{t(`food_${f}`)}</option>
@@ -551,8 +564,8 @@ export const DoctorPortal: React.FC = () => {
                     </fieldset>
                     <Input label={t('sideEffects')} value={medSideEffects} onChange={(e) => setMedSideEffects(e.target.value)} />
                     <Input label={t('precautions')} value={medPrecautions} onChange={(e) => setMedPrecautions(e.target.value)} />
-                    <Input label="Instructions" value={rxNotes} onChange={(e) => setRxNotes(e.target.value)} />
-                    <Button type="submit" className="w-full">Sign & Issue Prescription</Button>
+                    <Input label={t('dr_instructions')} value={rxNotes} onChange={(e) => setRxNotes(e.target.value)} />
+                    <Button type="submit" className="w-full">{t('dr_sign_issue_rx')}</Button>
                   </form>
                 </Card>
 
@@ -562,12 +575,14 @@ export const DoctorPortal: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="font-bold text-slate-900">
-                            {rx.diagnosis_reference || 'Prescription'} — v{rx.version_number}
+                            {rx.diagnosis_reference || t('dr_prescription')} — v{rx.version_number}
                           </p>
-                          <p className="text-xs text-slate-500">By {drName(rx.creator_doctor_name)} • {new Date(rx.created_at).toLocaleString()}</p>
+                          <p className="text-xs text-slate-500">
+                            {t('dr_rx_by', { name: drName(rx.creator_doctor_name), date: new Date(rx.created_at).toLocaleString(locale) })}
+                          </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Badge tone={rx.status === 'active' ? 'green' : 'amber'}>{rx.status}</Badge>
+                          <Badge tone={rx.status === 'active' ? 'green' : 'amber'}>{label('dr_rx_status_', rx.status)}</Badge>
                           {rx.status === 'active' && (
                             <Button
                               size="sm"
@@ -577,7 +592,7 @@ export const DoctorPortal: React.FC = () => {
                                 setAmendItems(rx.items.map(toEditable));
                               }}
                             >
-                              Amend Version
+                              {t('dr_amend_version')}
                             </Button>
                           )}
                         </div>
@@ -585,7 +600,7 @@ export const DoctorPortal: React.FC = () => {
                       <ul className="mt-2 text-xs text-slate-700">
                         {rx.items.map((i) => (
                           <li key={i.id} className="mb-1">
-                            • <strong>{i.medication_name}</strong> — {i.dosage}, {i.frequency} ({i.duration_days} days)
+                            • <strong>{i.medication_name}</strong> — {i.dosage}, {i.frequency} ({t('dr_n_days', { n: i.duration_days })})
                             {i.food_timing && <span className="text-slate-500"> • {t(`food_${i.food_timing}`)}</span>}
                             {i.timing_slots && i.timing_slots.length > 0 && (
                               <span className="text-slate-500"> • {i.timing_slots.map((s) => t(`slot_${s}`)).join(', ')}</span>
@@ -599,7 +614,7 @@ export const DoctorPortal: React.FC = () => {
 
                   {amendRxId && (
                     <Card className="border-amber-300 bg-amber-50/40">
-                      <h3 className="mb-2 text-sm font-bold text-slate-900">Amend Prescription (Creates New Version)</h3>
+                      <h3 className="mb-2 text-sm font-bold text-slate-900">{t('dr_amend_rx_title')}</h3>
                       <form
                         className="space-y-2.5"
                         onSubmit={async (e) => {
@@ -611,24 +626,24 @@ export const DoctorPortal: React.FC = () => {
                             });
                             setAmendRxId(null);
                             setAmendReason('');
-                            setFeedback('Prescription amended: new version active, previous version preserved.');
+                            setFeedback(t('dr_fb_rx_amended'));
                             qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
                           } catch (err: any) {
-                            setFeedback(apiError(err, 'Amendment rejected.'));
+                            setFeedback(apiError(err, t('dr_err_amend_rejected')));
                           }
                         }}
                       >
-                        <Input label="Amendment Reason" required value={amendReason} onChange={(e) => setAmendReason(e.target.value)} />
+                        <Input label={t('dr_amend_reason')} required value={amendReason} onChange={(e) => setAmendReason(e.target.value)} />
                         {amendItems.map((it, idx) => {
                           const set = (patch: Partial<EditableItem>) =>
                             setAmendItems((prev) => prev.map((p, j) => (j === idx ? { ...p, ...patch } : p)));
                           return (
                             <div key={idx} className="grid gap-2 rounded border border-amber-200 bg-white p-2 sm:grid-cols-2">
-                              <Input label="Medication" required value={it.medication_name} onChange={(e) => set({ medication_name: e.target.value })} />
-                              <Input label="Dosage" required value={it.dosage} onChange={(e) => set({ dosage: e.target.value })} />
-                              <Input label="Frequency" required value={it.frequency} onChange={(e) => set({ frequency: e.target.value })} />
+                              <Input label={t('dr_medication')} required value={it.medication_name} onChange={(e) => set({ medication_name: e.target.value })} />
+                              <Input label={t('dr_dosage')} required value={it.dosage} onChange={(e) => set({ dosage: e.target.value })} />
+                              <Input label={t('dr_frequency')} required value={it.frequency} onChange={(e) => set({ frequency: e.target.value })} />
                               <Input
-                                label="Duration (Days)"
+                                label={t('dr_duration_days')}
                                 type="number"
                                 required
                                 value={String(it.duration_days)}
@@ -641,15 +656,15 @@ export const DoctorPortal: React.FC = () => {
                                   variant="ghost"
                                   onClick={() => setAmendItems((prev) => prev.filter((_, j) => j !== idx))}
                                 >
-                                  Remove this medicine
+                                  {t('dr_remove_medicine')}
                                 </Button>
                               )}
                             </div>
                           );
                         })}
                         <div className="flex gap-2">
-                          <Button type="submit" size="sm">Confirm New Version</Button>
-                          <Button type="button" size="sm" variant="ghost" onClick={() => setAmendRxId(null)}>Cancel</Button>
+                          <Button type="submit" size="sm">{t('dr_confirm_new_version')}</Button>
+                          <Button type="button" size="sm" variant="ghost" onClick={() => setAmendRxId(null)}>{t('dr_cancel')}</Button>
                         </div>
                       </form>
                     </Card>
@@ -668,28 +683,28 @@ export const DoctorPortal: React.FC = () => {
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card>
                   <div className="mb-3 flex items-center justify-between">
-                    <h2 className="text-base font-bold text-slate-900">AI Traceable Patient Summary</h2>
+                    <h2 className="text-base font-bold text-slate-900">{t('dr_ai_summary_title')}</h2>
                     <Badge tone={aiSummary?.clinician_reviewed ? 'green' : 'amber'}>
-                      {aiSummary?.clinician_reviewed ? 'Clinician Reviewed' : 'Awaiting Doctor Review'}
+                      {aiSummary?.clinician_reviewed ? t('dr_clinician_reviewed') : t('dr_awaiting_review')}
                     </Badge>
                   </div>
                   {aiSummary && (
                     <div className="space-y-3 text-xs text-slate-700">
                       <div>
-                        <p className="font-bold text-slate-900">Diagnoses (with Record Traceability):</p>
+                        <p className="font-bold text-slate-900">{t('dr_ai_diagnoses')}</p>
                         {aiSummary.previous_diagnoses.map((d: any, i: number) => (
                           <p key={i}>• {d.condition} ({d.date}) — <em>{d.source}</em></p>
                         ))}
                       </div>
                       <div>
-                        <p className="font-bold text-slate-900">Abnormal Labs:</p>
+                        <p className="font-bold text-slate-900">{t('dr_abnormal_labs')}</p>
                         {aiSummary.abnormal_test_results.map((l: any, i: number) => (
                           <p key={i}>• {l.test_name}: {l.result} ({l.date}) — <em>{l.source}</em></p>
                         ))}
                       </div>
                       {aiSummary.data_completeness_gaps?.length > 0 && (
                         <div className="rounded bg-slate-100 p-2">
-                          <p className="font-bold">Unavailable / Missing EHR Fields:</p>
+                          <p className="font-bold">{t('dr_missing_fields')}</p>
                           <p>{aiSummary.data_completeness_gaps.join(', ')}</p>
                         </div>
                       )}
@@ -698,11 +713,11 @@ export const DoctorPortal: React.FC = () => {
                           size="sm"
                           onClick={async () => {
                             await api.post(`/ai/summaries/${aiSummary.summary_id}/review`);
-                            setFeedback('AI summary marked as clinician reviewed.');
+                            setFeedback(t('dr_fb_ai_reviewed'));
                             qc.invalidateQueries({ queryKey: ['doctor-ai-summary', activePatientId] });
                           }}
                         >
-                          Confirm Clinician Review
+                          {t('dr_confirm_review')}
                         </Button>
                       )}
                     </div>
@@ -710,7 +725,7 @@ export const DoctorPortal: React.FC = () => {
                 </Card>
 
                 <Card>
-                  <h2 className="mb-3 text-base font-bold text-slate-900">Risk Indicators & Preventive Care Approval</h2>
+                  <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_risk_title')}</h2>
                   <div className="space-y-2.5 text-xs">
                     {(riskData?.indicators || []).map((ind, idx) => (
                       <div key={idx} className="rounded-lg border border-slate-200 p-2.5">
@@ -721,7 +736,7 @@ export const DoctorPortal: React.FC = () => {
                     ))}
                   </div>
                   <hr className="my-3 border-slate-200" />
-                  <h3 className="mb-2 text-xs font-bold uppercase text-slate-500">Suggested Preventive Items</h3>
+                  <h3 className="mb-2 text-xs font-bold uppercase text-slate-500">{t('dr_suggested_preventive')}</h3>
                   <div className="space-y-2">
                     {(preventiveData?.suggested_items || []).map((s: any, idx: number) => (
                       <div key={idx} className="flex items-center justify-between rounded border border-slate-200 p-2 text-xs">
@@ -739,11 +754,11 @@ export const DoctorPortal: React.FC = () => {
                               description_ta: s.description_ta,
                               recommended_frequency: s.recommended_frequency,
                             });
-                            setFeedback('Preventive care item approved for patient.');
+                            setFeedback(t('dr_fb_preventive_approved'));
                             qc.invalidateQueries({ queryKey: ['doctor-preventive', activePatientId] });
                           }}
                         >
-                          Approve
+                          {t('dr_approve')}
                         </Button>
                       </div>
                     ))}
@@ -764,10 +779,10 @@ export const DoctorPortal: React.FC = () => {
                   <div>
                     <h2 className="text-base font-bold text-slate-900">{t('followUp')}</h2>
                     <p className="text-xs text-slate-600">
-                      Schedule a follow-up for {ehr?.patient.full_name || 'the active patient'} — in person or over Google Meet, prioritised by their recent symptoms.
+                      {t('dr_followup_desc', { name: ehr?.patient.full_name || t('dr_the_active_patient') })}
                     </p>
                   </div>
-                  {!showFollowUp && <Button onClick={() => setShowFollowUp(true)}>Schedule follow-up</Button>}
+                  {!showFollowUp && <Button onClick={() => setShowFollowUp(true)}>{t('dr_schedule_followup')}</Button>}
                 </div>
                 {showFollowUp && (
                   <div className="mt-3">
@@ -786,14 +801,14 @@ export const DoctorPortal: React.FC = () => {
               </Card>
             )}
             <Card>
-              <h2 className="mb-3 text-base font-bold text-slate-900">Appointment Schedule</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_appt_schedule_title')}</h2>
               <div className="space-y-2.5">
-                {appointments.length === 0 && <p className="text-sm text-slate-500">No appointments yet.</p>}
+                {appointments.length === 0 && <p className="text-sm text-slate-500">{t('dr_no_appts')}</p>}
                 {(appointments as AppointmentRow[]).map((a) => (
                   <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                     <div className="min-w-0 flex-1">
                       <p className="font-bold">{a.patient_name}</p>
-                      <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString()} • {a.appointment_type} • {a.reason}</p>
+                      <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString(locale)} • {label('dr_appt_type_', a.appointment_type)} • {a.reason}</p>
                       <AppointmentMeta appt={a} />
                       {a.status === 'scheduled' && a.appointment_type === 'teleconsultation' && (
                         <div className="mt-2">
@@ -802,7 +817,7 @@ export const DoctorPortal: React.FC = () => {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={a.status === 'completed' ? 'green' : a.status === 'cancelled' ? 'red' : 'blue'}>{a.status}</Badge>
+                      <Badge tone={a.status === 'completed' ? 'green' : a.status === 'cancelled' ? 'red' : 'blue'}>{label('dr_appt_status_', a.status)}</Badge>
                       {a.status === 'scheduled' && (
                         <Button
                           size="sm"
@@ -811,7 +826,7 @@ export const DoctorPortal: React.FC = () => {
                             qc.invalidateQueries({ queryKey: ['doctor-appointments'] });
                           }}
                         >
-                          Mark Completed
+                          {t('dr_mark_completed')}
                         </Button>
                       )}
                     </div>
@@ -831,7 +846,7 @@ export const DoctorPortal: React.FC = () => {
           element={
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
-                <h2 className="mb-3 text-base font-bold text-slate-900">Patient Communications</h2>
+                <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_comms_title')}</h2>
                 <div className="space-y-2.5">
                   {messages.map((m) => (
                     <div key={m.id} className="rounded-lg border border-slate-200 p-3 text-xs">
@@ -843,7 +858,7 @@ export const DoctorPortal: React.FC = () => {
                 </div>
               </Card>
               <Card>
-                <h3 className="mb-3 text-sm font-bold text-slate-900">Message Active Patient</h3>
+                <h3 className="mb-3 text-sm font-bold text-slate-900">{t('dr_message_patient_title')}</h3>
                 <form
                   className="space-y-2.5"
                   onSubmit={async (e) => {
@@ -860,9 +875,9 @@ export const DoctorPortal: React.FC = () => {
                     qc.invalidateQueries({ queryKey: ['doctor-messages'] });
                   }}
                 >
-                  <Input label="Subject" required value={msgSubject} onChange={(e) => setMsgSubject(e.target.value)} />
-                  <textarea className="w-full rounded-lg border border-slate-300 p-2 text-xs" rows={4} required value={msgBody} onChange={(e) => setMsgBody(e.target.value)} />
-                  <Button type="submit" size="sm" className="w-full">Send Secure Message</Button>
+                  <Input label={t('dr_subject')} required value={msgSubject} onChange={(e) => setMsgSubject(e.target.value)} />
+                  <textarea aria-label={t('dr_message')} className="w-full rounded-lg border border-slate-300 p-2 text-xs" rows={4} required value={msgBody} onChange={(e) => setMsgBody(e.target.value)} />
+                  <Button type="submit" size="sm" className="w-full">{t('dr_send_secure')}</Button>
                 </form>
               </Card>
             </div>
@@ -873,12 +888,12 @@ export const DoctorPortal: React.FC = () => {
           path="availability"
           element={
             <Card className="max-w-lg">
-              <h2 className="mb-3 text-base font-bold text-slate-900">Manage Clinic & Teleconsultation Availability</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-900">{t('dr_avail_title')}</h2>
               <div className="space-y-3">
-                <Input label="Monday Slots" value={availMonday} onChange={(e) => setAvailMonday(e.target.value)} />
+                <Input label={t('dr_monday_slots')} value={availMonday} onChange={(e) => setAvailMonday(e.target.value)} />
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={teleEnabled} onChange={(e) => setTeleEnabled(e.target.checked)} />
-                  Enable Teleconsultation Bookings
+                  {t('dr_enable_tele')}
                 </label>
                 <Button
                   onClick={async () => {
@@ -886,10 +901,10 @@ export const DoctorPortal: React.FC = () => {
                       availability_schedule: { monday: availMonday.split(',').map((s) => s.trim()) },
                       teleconsultation_enabled: teleEnabled,
                     });
-                    setFeedback('Availability schedule updated.');
+                    setFeedback(t('dr_fb_avail_saved'));
                   }}
                 >
-                  Save Availability
+                  {t('dr_save_avail')}
                 </Button>
               </div>
             </Card>

@@ -16,7 +16,7 @@ interface NotificationItem {
 }
 
 export const NotificationBell: React.FC = () => {
-  const { t } = useAccessibility();
+  const { t, language } = useAccessibility();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -100,7 +100,7 @@ export const NotificationBell: React.FC = () => {
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-slate-900">{n.title}</p>
                       <p className="mt-0.5 text-[11px] text-slate-600">{n.message_preview}</p>
-                      <p className="mt-0.5 text-[10px] text-slate-400">{new Date(n.created_at).toLocaleString()}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-400">{new Date(n.created_at).toLocaleString(`${language}-IN`)}</p>
                     </div>
                   </div>
                 </button>

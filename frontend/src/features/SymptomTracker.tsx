@@ -5,12 +5,12 @@ import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
 import { SymptomLog } from '../types/api';
 import { Alert, Badge, Button, Card, Input } from '../components/ui/Primitives';
-import { TriageBadge, apiError, drName } from './common';
+import { TriageBadge, apiError, dateLocale, drName } from './common';
 
 const COMMON_SYMPTOMS: Record<string, string[]> = {
   en: ['Fever', 'Cough', 'Headache', 'Sore throat', 'Body ache', 'Dizziness', 'Stomach pain', 'Vomiting', 'Breathlessness'],
-  ta: ['காய்ச்சல்', 'இருமல்', 'தலைவலி', 'தொண்டை வலி', 'உடல் வலி', 'தலைச்சுற்றல்', 'வயிற்று வலி', 'வாந்தி'],
-  hi: ['बुखार', 'खांसी', 'सिरदर्द', 'गले में खराश', 'बदन दर्द', 'चक्कर', 'पेट दर्द', 'उल्टी'],
+  ta: ['காய்ச்சல்', 'இருமல்', 'தலைவலி', 'தொண்டை வலி', 'உடல் வலி', 'தலைச்சுற்றல்', 'வயிற்று வலி', 'வாந்தி', 'மூச்சுத் திணறல்'],
+  hi: ['बुखार', 'खांसी', 'सिरदर्द', 'गले में खराश', 'बदन दर्द', 'चक्कर', 'पेट दर्द', 'उल्टी', 'सांस फूलना'],
 };
 
 const severityTone = (v: number) => (v >= 8 ? 'accent-rose-600' : v >= 5 ? 'accent-amber-500' : 'accent-emerald-600');
@@ -53,7 +53,7 @@ export const SymptomTracker: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['symptoms-me'] });
       qc.invalidateQueries({ queryKey: ['patient-audit'] });
     } catch (err) {
-      setError(apiError(err, 'Could not save the symptom.'));
+      setError(apiError(err, t('ft_symptomSaveFailed')));
     } finally {
       setBusy(false);
     }
@@ -146,7 +146,7 @@ export const SymptomTracker: React.FC = () => {
             <p>{pick(result.advice)}</p>
             {result.no_care_team && (
               <p className="mt-1 text-xs font-semibold">
-                No doctor is linked to your account yet — book an appointment or grant consent so a doctor can see alerts.
+                {t('ft_noCareTeam')}
               </p>
             )}
             <ul className="mt-2 list-disc pl-4 text-xs">
@@ -170,7 +170,7 @@ export const SymptomTracker: React.FC = () => {
                   <TriageBadge level={l.triage_level} />
                   <Badge tone={l.status === 'open' ? 'amber' : l.status === 'acknowledged' ? 'blue' : 'neutral'}>{t(`status_${l.status}`)}</Badge>
                 </div>
-                <span className="text-xs text-slate-500">{new Date(l.created_at).toLocaleString()}</span>
+                <span className="text-xs text-slate-500">{new Date(l.created_at).toLocaleString(dateLocale(language))}</span>
               </div>
               <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-600">
                 <span>
