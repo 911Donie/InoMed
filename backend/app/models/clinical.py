@@ -29,6 +29,9 @@ class Appointment(Base):
     status: Mapped[str] = mapped_column(String(32), default=AppointmentStatus.SCHEDULED.value, nullable=False, index=True)
     is_follow_up: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     teleconsultation_link: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # InoMed: follow-up necessity (routine | soon | urgent) and which provider issued the meeting link
+    priority: Mapped[str] = mapped_column(String(16), default="routine", nullable=False, server_default="routine")
+    meeting_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -158,6 +161,12 @@ class PrescriptionItem(Base):
     duration_days: Mapped[int] = mapped_column(Integer, nullable=False)
     route: Mapped[str] = mapped_column(String(64), default="oral", nullable=False)
     special_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # InoMed: doctor-authored patient-facing medicine details
+    purpose: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    food_timing: Mapped[str | None] = mapped_column(String(32), nullable=True)  # before_food | after_food | with_food | empty_stomach | any
+    timing_slots: Mapped[list | None] = mapped_column(JSON, nullable=True)  # ["morning", "night"]
+    side_effects: Mapped[str | None] = mapped_column(Text, nullable=True)
+    precautions: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     prescription = relationship("Prescription", back_populates="items")
 

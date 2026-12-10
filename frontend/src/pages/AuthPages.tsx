@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, Globe, Lock, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
+import { Activity, Lock, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { roleHomePath, useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { Alert, Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
+import { LanguageSelect } from '../components/LanguageSelect';
 
 const DEMO_ACCOUNTS = [
   { label: 'Patient (DEMO)', email: 'patient.demo@unifiedcare.example', role: 'patient' },
@@ -16,7 +17,7 @@ const DEMO_ACCOUNTS = [
 
 export const AuthPage: React.FC = () => {
   const { login, verifyMfa } = useAuth();
-  const { language, setLanguage, t } = useAccessibility();
+  const { language, t } = useAccessibility();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
@@ -173,14 +174,7 @@ export const AuthPage: React.FC = () => {
               <p className="text-xs text-slate-600">{t('tagline')}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setLanguage(language === 'en' ? 'ta' : 'en')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-          >
-            <Globe className="h-4 w-4 text-sky-700" />
-            {language === 'en' ? 'தமிழ் (Tamil)' : 'English'}
-          </button>
+          <LanguageSelect className="shadow-sm" />
         </div>
 
         <div className="grid gap-6 lg:grid-cols-12">

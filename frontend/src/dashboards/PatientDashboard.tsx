@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
+  BookOpenCheck,
   Bot,
   Calendar,
   CheckCircle2,
@@ -15,8 +16,9 @@ import {
   MessageSquare,
   PhoneCall,
   Pill,
+  Printer,
   Shield,
-  Sparkles,
+  Stethoscope,
   Upload,
   UserCheck,
 } from 'lucide-react';
@@ -36,6 +38,12 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { PatientEHR, Prescription, RiskIndicator } from '../types/api';
 import { Alert, Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
+import { SymptomTracker } from '../features/SymptomTracker';
+import { PreventionLibrary } from '../features/PreventionLibrary';
+import { MyMedicines } from '../features/MyMedicines';
+import { ChatAssistant } from '../features/ChatAssistant';
+import { AppointmentMeta, drName } from '../features/common';
+import { escapeHtml, printHtml } from '../utils/print';
 
 export const PatientPortal: React.FC = () => {
   const { user, refreshProfile } = useAuth();
@@ -55,11 +63,6 @@ export const PatientPortal: React.FC = () => {
   const { data: reminders = [] } = useQuery<any[]>({
     queryKey: ['reminders'],
     queryFn: async () => (await api.get('/reminders')).data,
-  });
-
-  const { data: notifications = [] } = useQuery<any[]>({
-    queryKey: ['notifications'],
-    queryFn: async () => (await api.get('/notifications')).data,
   });
 
   const { data: verifiedDoctors = [] } = useQuery<any[]>({
@@ -105,9 +108,12 @@ export const PatientPortal: React.FC = () => {
   const navItems: NavItem[] = [
     { to: '/patient', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
     { to: '/patient/timeline', label: t('timeline'), icon: <Clock className="h-4 w-4" /> },
-    { to: '/patient/prescriptions', label: t('prescriptions'), icon: <Pill className="h-4 w-4" /> },
+    { to: '/patient/prescriptions', label: t('prescriptions'), icon: <FileText className="h-4 w-4" /> },
+    { to: '/patient/medicines', label: t('myMedicines'), icon: <Pill className="h-4 w-4" /> },
+    { to: '/patient/symptoms', label: t('symptomTracker'), icon: <Stethoscope className="h-4 w-4" /> },
     { to: '/patient/documents', label: t('documents'), icon: <FileText className="h-4 w-4" /> },
     { to: '/patient/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
+    { to: '/patient/prevention', label: t('preventionLibrary'), icon: <BookOpenCheck className="h-4 w-4" /> },
     { to: '/patient/preventive', label: t('preventiveCare'), icon: <HeartPulse className="h-4 w-4" /> },
     { to: '/patient/assistant', label: t('aiAssistant'), icon: <Bot className="h-4 w-4" /> },
     { to: '/patient/consent', label: t('consentPrivacy'), icon: <Shield className="h-4 w-4" /> },
@@ -115,7 +121,6 @@ export const PatientPortal: React.FC = () => {
     { to: '/patient/profile', label: t('profileSecurity'), icon: <Lock className="h-4 w-4" /> },
   ];
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   // Local interactive states
   const [rxHistoryGroup, setRxHistoryGroup] = useState<Prescription[] | null>(null);
@@ -136,9 +141,6 @@ export const PatientPortal: React.FC = () => {
   const [vitalDbp, setVitalDbp] = useState('');
   const [vitalGlu, setVitalGlu] = useState('');
 
-  const [aiQuestion, setAiQuestion] = useState('');
-  const [aiReply, setAiReply] = useState<any | null>(null);
-  const [aiBusy, setAiBusy] = useState(false);
 
   const [msgRecipient, setMsgRecipient] = useState('');
   const [msgSubject, setMsgSubject] = useState('');
@@ -230,22 +232,43 @@ export const PatientPortal: React.FC = () => {
     }
   };
 
-  const handleAskAI = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!aiQuestion.trim()) return;
-    setAiBusy(true);
-    try {
-      const res = await api.post('/ai/assistant', {
-        question: aiQuestion,
-        language,
-        patient_id: patientId,
-      });
-      setAiReply(res.data);
-    } catch (err: any) {
-      setFeedbackMsg(err.response?.data?.detail || 'Assistant error.');
-    } finally {
-      setAiBusy(false);
-    }
+  const printPrescription = (rx: Prescription) => {
+    const rows = rx.items
+      .map(
+        (i) => `<tr><td><b>${escapeHtml(i.medication_name)}</b>${i.purpose ? `<br><span class="muted">${escapeHtml(i.purpose)}</span>` : ''}</td>
+<td>${escapeHtml(i.dosage)}</td><td>${escapeHtml(i.frequency)}${i.food_timing ? ` (${escapeHtml(t('food_' + i.food_timing))})` : ''}</td>
+<td>${escapeHtml(i.duration_days)} days</td><td>${escapeHtml([i.special_instructions, i.precautions].filter(Boolean).join(' '))}</td></tr>`
+      )
+      .join('');
+    const ok = printHtml(
+      `Prescription v${rx.version_number}`,
+      `<div class="brand"><h1>InoMed — Digital Prescription</h1><span class="muted">v${escapeHtml(rx.version_number)} • ${escapeHtml(rx.status)}</span></div>
+<p><b>Patient:</b> ${escapeHtml(ehr?.patient.full_name)} &nbsp; <b>MRN:</b> ${escapeHtml(ehr?.patient.medical_record_number)}</p>
+<p><b>Prescriber:</b> Dr. ${escapeHtml(rx.creator_doctor_name || 'Verified clinician')} &nbsp; <b>Issued:</b> ${escapeHtml(new Date(rx.created_at).toLocaleString())}
+${rx.valid_until ? ` &nbsp; <b>Valid until:</b> ${escapeHtml(rx.valid_until)}` : ''}</p>
+${rx.diagnosis_reference ? `<p><b>For:</b> ${escapeHtml(rx.diagnosis_reference)}</p>` : ''}
+<table><thead><tr><th>Medicine</th><th>Dose</th><th>Frequency</th><th>Duration</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table>
+${rx.instructions ? `<h2>Instructions</h2><p>${escapeHtml(rx.instructions)}</p>` : ''}
+<p class="muted" style="margin-top:20px">Digitally signed (${escapeHtml(rx.digital_signature_status)}) • Signature ${escapeHtml((rx.signature_hash || '').slice(0, 16))}…</p>`
+    );
+    if (!ok) setFeedbackMsg('Allow pop-ups to print.');
+  };
+
+  const printEmergencyCard = () => {
+    if (!ehr) return;
+    const current = ehr.medications.filter((m) => m.is_current);
+    const ok = printHtml(
+      'Emergency Health Card',
+      `<div class="card"><div class="brand"><h1>Emergency Health Card</h1><span class="muted">InoMed</span></div>
+<p class="big">${escapeHtml(ehr.patient.full_name)}</p>
+<p><b>Blood group:</b> <span class="big">${escapeHtml(ehr.patient.blood_group)}</span> &nbsp; <b>DOB:</b> ${escapeHtml(ehr.patient.date_of_birth || '—')} &nbsp; <b>MRN:</b> ${escapeHtml(ehr.patient.medical_record_number)}</p>
+<h2>Allergies</h2><p class="warn">${escapeHtml(ehr.allergies.filter((a) => a.is_active !== false).map((a) => `${a.allergen} (${a.reaction})`).join(', ') || 'None recorded')}</p>
+<h2>Conditions</h2><p>${escapeHtml(ehr.diagnoses.filter((d) => d.clinical_status !== 'resolved').map((d) => d.condition_name).join(', ') || 'None recorded')}</p>
+<h2>Current medicines</h2><p>${escapeHtml(current.map((m) => `${m.medication_name} ${m.dosage} (${m.frequency})`).join('; ') || 'None')}</p>
+<h2>Emergency contact</h2><p>${escapeHtml(ehr.patient.emergency_contact_name || '—')} ${ehr.patient.emergency_contact_relation ? '(' + escapeHtml(ehr.patient.emergency_contact_relation) + ')' : ''} — <b>${escapeHtml(ehr.patient.emergency_contact_phone || '—')}</b></p>
+<p class="muted">In an emergency call 108 / 112. Printed ${escapeHtml(new Date().toLocaleDateString())}.</p></div>`
+    );
+    if (!ok) setFeedbackMsg('Allow pop-ups to print.');
   };
 
   const chartData = (ehr?.vital_measurements || []).map((v) => ({
@@ -273,7 +296,7 @@ export const PatientPortal: React.FC = () => {
   }
 
   return (
-    <PortalLayout portalTitle="Patient Portal" navItems={navItems} unreadNotifications={unreadCount}>
+    <PortalLayout portalTitle="Patient Portal" navItems={navItems}>
       {feedbackMsg && (
         <div className="mb-4 flex items-center justify-between rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900">
           <span>{feedbackMsg}</span>
@@ -335,6 +358,23 @@ export const PatientPortal: React.FC = () => {
                   hint={ehr.allergies.map((a) => a.allergen).join(', ') || 'None recorded'}
                   icon={<AlertTriangle className="h-5 w-5" />}
                 />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[
+                  { to: '/patient/symptoms', label: t('logSymptom'), icon: <Stethoscope className="h-5 w-5" />, tone: 'bg-rose-50 text-rose-700' },
+                  { to: '/patient/medicines', label: t('todaysDoses'), icon: <Pill className="h-5 w-5" />, tone: 'bg-emerald-50 text-emerald-700' },
+                  { to: '/patient/assistant', label: t('aiAssistant'), icon: <Bot className="h-5 w-5" />, tone: 'bg-sky-50 text-sky-700' },
+                ].map((a) => (
+                  <Link
+                    key={a.to}
+                    to={a.to}
+                    className="card-surface flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:border-sky-300 hover:shadow"
+                  >
+                    <span className={`rounded-lg p-2 ${a.tone}`}>{a.icon}</span>
+                    {a.label}
+                  </Link>
+                ))}
               </div>
 
               {/* Health Trends Chart or Lightweight Low-Bandwidth Table */}
@@ -538,19 +578,24 @@ export const PatientPortal: React.FC = () => {
                         <Badge tone={rx.status === 'active' ? 'green' : 'amber'}>{rx.status}</Badge>
                       </div>
                       <p className="text-xs text-slate-500">
-                        Prescribed by Dr. {rx.creator_doctor_name || 'Verified Clinician'} • {new Date(rx.created_at).toLocaleString()}
+                        Prescribed by {rx.creator_doctor_name ? drName(rx.creator_doctor_name) : 'Verified Clinician'} • {new Date(rx.created_at).toLocaleString()}
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={async () => {
-                        const res = await api.get(`/prescriptions/group/${rx.prescription_group_id}`);
-                        setRxHistoryGroup(res.data);
-                      }}
-                    >
-                      View Version History
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => printPrescription(rx)}>
+                        <Printer className="h-4 w-4" /> {t('print')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          const res = await api.get(`/prescriptions/group/${rx.prescription_group_id}`);
+                          setRxHistoryGroup(res.data);
+                        }}
+                      >
+                        View Version History
+                      </Button>
+                    </div>
                   </div>
                   {rx.amendment_reason && (
                     <p className="mt-2 text-xs text-amber-800">Amendment Reason: {rx.amendment_reason}</p>
@@ -567,12 +612,26 @@ export const PatientPortal: React.FC = () => {
                       </thead>
                       <tbody>
                         {rx.items.map((item) => (
-                          <tr key={item.id} className="border-b border-slate-100">
-                            <td className="py-1.5 font-semibold">{item.medication_name}</td>
-                            <td className="py-1.5">{item.dosage}</td>
-                            <td className="py-1.5">{item.frequency}</td>
-                            <td className="py-1.5">{item.duration_days} days</td>
-                          </tr>
+                          <React.Fragment key={item.id}>
+                            <tr className="border-b border-slate-100">
+                              <td className="py-1.5 font-semibold">{item.medication_name}</td>
+                              <td className="py-1.5">{item.dosage}</td>
+                              <td className="py-1.5">
+                                {item.frequency}
+                                {item.food_timing && <span className="text-slate-500"> • {t(`food_${item.food_timing}`)}</span>}
+                              </td>
+                              <td className="py-1.5">{item.duration_days} days</td>
+                            </tr>
+                            {(item.purpose || item.side_effects || item.precautions) && (
+                              <tr className="border-b border-slate-100 bg-slate-50/60">
+                                <td colSpan={4} className="px-2 py-1.5 text-[11px] text-slate-600">
+                                  {item.purpose && <p><strong>{t('purpose')}:</strong> {item.purpose}</p>}
+                                  {item.side_effects && <p><strong>{t('sideEffects')}:</strong> {item.side_effects}</p>}
+                                  {item.precautions && <p><strong>{t('precautions')}:</strong> {item.precautions}</p>}
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
                         ))}
                       </tbody>
                     </table>
@@ -690,12 +749,10 @@ export const PatientPortal: React.FC = () => {
                   {appointments.map((a) => (
                     <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
                       <div>
-                        <p className="font-bold text-slate-900">Dr. {a.doctor_name} ({a.doctor_specialisation})</p>
+                        <p className="font-bold text-slate-900">{drName(a.doctor_name)} ({a.doctor_specialisation})</p>
                         <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString()} • {a.appointment_type}</p>
                         <p className="text-xs text-slate-500">{a.reason}</p>
-                        {a.teleconsultation_link && (
-                          <p className="mt-1 text-xs font-medium text-teal-700">Teleconsult Room: {a.teleconsultation_link}</p>
-                        )}
+                        <AppointmentMeta appt={a} />
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge tone={a.status === 'scheduled' ? 'blue' : a.status === 'cancelled' ? 'red' : 'green'}>
@@ -729,7 +786,7 @@ export const PatientPortal: React.FC = () => {
                   </Select>
                   <Input label="Date & Time" type="datetime-local" required value={apptDate} onChange={(e) => setApptDate(e.target.value)} />
                   <Select label="Consultation Mode" value={apptType} onChange={(e) => setApptType(e.target.value)}>
-                    <option value="teleconsultation">Teleconsultation (Low-Bandwidth Ready)</option>
+                    <option value="teleconsultation">Video consultation (Google Meet)</option>
                     <option value="in_person">In-Person Clinic Visit</option>
                     <option value="rural_clinic">Rural Outreach Clinic</option>
                   </Select>
@@ -800,51 +857,12 @@ export const PatientPortal: React.FC = () => {
           path="assistant"
           element={
             <div className="grid gap-6 lg:grid-cols-12">
-              <Card className="lg:col-span-7">
-                <div className="mb-3 flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-sky-700" />
-                  <h2 className="text-base font-bold text-slate-900">{t('aiAssistant')}</h2>
-                </div>
-                <Alert tone="warning">{t('aiDisclaimer')}</Alert>
-                <form onSubmit={handleAskAI} className="mt-4 space-y-3">
-                  <Input
-                    label={language === 'ta' ? 'உங்கள் சுகாதார கேள்வியை கேளுங்கள்' : 'Ask an educational healthcare question (English or Tamil)'}
-                    placeholder="e.g., What does HbA1c 6.3% mean? / இரத்த அழுத்தம் என்றால் என்ன?"
-                    value={aiQuestion}
-                    onChange={(e) => setAiQuestion(e.target.value)}
-                  />
-                  <Button type="submit" disabled={aiBusy}>
-                    {aiBusy ? 'Checking approved references...' : 'Ask Educational Assistant'}
-                  </Button>
-                </form>
-
-                {aiReply && (
-                  <div className="mt-5 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-                    {aiReply.emergency_escalated && (
-                      <Alert tone="danger" title="Immediate Emergency Action Required">
-                        {aiReply.reply}
-                      </Alert>
-                    )}
-                    {!aiReply.emergency_escalated && (
-                      <p className="whitespace-pre-line text-slate-800">{aiReply.reply}</p>
-                    )}
-                    {aiReply.sources?.length > 0 && (
-                      <div className="border-t border-slate-200 pt-2 text-xs text-slate-600">
-                        <p className="font-semibold">Cited Sources:</p>
-                        <ul className="list-disc pl-4">
-                          {aiReply.sources.map((s: any, idx: number) => (
-                            <li key={idx}>{s.title} — {s.citation}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    <p className="text-[11px] text-slate-500">{aiReply.disclaimer}</p>
-                  </div>
-                )}
-              </Card>
-
-              <Card className="lg:col-span-5">
-                <h3 className="mb-3 text-base font-bold text-slate-900">Early Risk Indicators</h3>
+              <div className="lg:col-span-8">
+                <ChatAssistant patientId={patientId} />
+              </div>
+              <Card className="lg:col-span-4">
+                <h3 className="mb-1 text-base font-bold text-slate-900">Early Risk Indicators</h3>
+                <p className="mb-3 text-[11px] text-slate-500">{t('aiDisclaimer')}</p>
                 <div className="space-y-2.5">
                   {(riskData?.indicators || []).map((ind, i) => (
                     <div key={i} className="rounded-lg border border-slate-200 p-3 text-xs">
@@ -859,6 +877,10 @@ export const PatientPortal: React.FC = () => {
             </div>
           }
         />
+
+        <Route path="symptoms" element={<SymptomTracker />} />
+        <Route path="prevention" element={<PreventionLibrary />} />
+        <Route path="medicines" element={patientId ? <MyMedicines patientId={patientId} /> : null} />
 
         <Route
           path="consent"
@@ -1016,6 +1038,18 @@ export const PatientPortal: React.FC = () => {
                   />
                   <Button type="submit">Save Profile Changes</Button>
                 </form>
+              </Card>
+
+              <Card className="lg:col-span-2 border-rose-200">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">{t('emergencyCard')}</h2>
+                    <p className="text-xs text-slate-600">Blood group, allergies, conditions, current medicines and emergency contact on one printable card.</p>
+                  </div>
+                  <Button variant="outline" onClick={printEmergencyCard}>
+                    <Printer className="h-4 w-4" /> {t('print')}
+                  </Button>
+                </div>
               </Card>
 
               <Card>

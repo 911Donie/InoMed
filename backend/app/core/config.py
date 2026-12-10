@@ -19,7 +19,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    APP_NAME: str = "UnifiedCare AI"
+    APP_NAME: str = "InoMed"
     APP_ENV: str = "development"
     DEBUG: bool = True
     API_V1_PREFIX: str = "/api/v1"
@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     AI_API_KEY: str = ""
     AI_API_BASE_URL: str = ""
     AI_MODEL_NAME: str = ""
+
+    # Google Meet teleconsultations (optional; manual Meet links are used when unset)
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REFRESH_TOKEN: str = ""
+    GOOGLE_CALENDAR_ID: str = "primary"
 
     LOGIN_RATE_LIMIT_ATTEMPTS: int = 10
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 300

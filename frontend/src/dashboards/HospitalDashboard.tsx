@@ -6,6 +6,7 @@ import { PortalLayout, NavItem } from '../layouts/PortalLayout';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
 import { Alert, Badge, Button, Card, Input, StatCard } from '../components/ui/Primitives';
+import { drName } from '../features/common';
 
 export const HospitalPortal: React.FC = () => {
   const { t } = useAccessibility();
@@ -187,7 +188,7 @@ export const HospitalPortal: React.FC = () => {
                 {appointments.map((a) => (
                   <div key={a.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
                     <div>
-                      <p className="font-bold text-slate-900">{a.patient_name} with Dr. {a.doctor_name}</p>
+                      <p className="font-bold text-slate-900">{a.patient_name} with {drName(a.doctor_name)}</p>
                       <p className="text-slate-500">{new Date(a.scheduled_start).toLocaleString()} • {a.appointment_type}</p>
                     </div>
                     <Badge tone="blue">{a.status}</Badge>

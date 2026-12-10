@@ -22,7 +22,7 @@ const queryClient = new QueryClient({
 const ProtectedRoute: React.FC<{ role: UserRole; children: React.ReactNode }> = ({ role, children }) => {
   const { user, loading } = useAuth();
   if (loading) {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">Loading UnifiedCare AI...</div>;
+    return <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">Loading InoMed...</div>;
   }
   if (!user) {
     return <Navigate to="/login" replace />;

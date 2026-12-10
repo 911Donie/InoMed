@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Any
 import uuid
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class MedicalRecordCreate(BaseModel):
@@ -95,6 +95,23 @@ class PrescriptionItemIn(BaseModel):
     duration_days: int = Field(ge=1, le=365)
     route: str = "oral"
     special_instructions: str | None = None
+    purpose: str | None = Field(default=None, max_length=255)
+    food_timing: str | None = Field(default=None, pattern="^(before_food|after_food|with_food|empty_stomach|any)$")
+    timing_slots: list[str] | None = None
+    side_effects: str | None = Field(default=None, max_length=2000)
+    precautions: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("timing_slots")
+    @classmethod
+    def _validate_slots(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return v
+        allowed = ["morning", "afternoon", "evening", "night"]
+        bad = [s for s in v if s not in allowed]
+        if bad:
+            raise ValueError(f"Invalid timing slot(s): {', '.join(bad)}")
+        # de-duplicate while keeping clinical day order
+        return [s for s in allowed if s in v]
 
 
 class PrescriptionItemOut(PrescriptionItemIn):

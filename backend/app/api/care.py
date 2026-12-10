@@ -47,6 +47,7 @@ from app.security.permissions import (
     require_verified_doctor,
 )
 from app.services.audit import log_audit_event
+from app.services.meetings import is_valid_meet_link, provision_meeting
 
 router = APIRouter(tags=["Care Coordination, Appointments, Messaging & Portals"])
 
@@ -225,6 +226,10 @@ def list_appointments(
             "status": a.status,
             "is_follow_up": a.is_follow_up,
             "teleconsultation_link": a.teleconsultation_link,
+            "meeting_provider": a.meeting_provider,
+            "meeting_link_pending": a.appointment_type == "teleconsultation" and not a.teleconsultation_link,
+            "priority": a.priority,
+            "cancellation_reason": a.cancellation_reason,
             "is_demo": a.is_demo,
         })
     return results
@@ -257,9 +262,11 @@ def book_appointment(
     if payload.scheduled_end <= payload.scheduled_start:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Appointment end time must be after start time.")
 
-    tele_link = None
+    tele_link, meeting_provider = None, None
     if payload.appointment_type == "teleconsultation":
-        tele_link = f"/teleconsult/session/{uuid.uuid4()}"
+        # Google Meet is created automatically when configured; otherwise the doctor attaches a Meet link later
+        meeting = provision_meeting(payload.scheduled_start, payload.scheduled_end)
+        tele_link, meeting_provider = meeting.link, meeting.provider
 
     appt = Appointment(
         patient_id=patient.id,
@@ -270,7 +277,9 @@ def book_appointment(
         appointment_type=payload.appointment_type,
         reason=payload.reason,
         is_follow_up=payload.is_follow_up,
+        priority=payload.priority,
         teleconsultation_link=tele_link,
+        meeting_provider=meeting_provider,
         is_demo=patient.is_demo,
     )
     db.add(appt)
@@ -357,9 +366,35 @@ def update_appointment(
         appt.status = payload.status
     if payload.cancellation_reason:
         appt.cancellation_reason = payload.cancellation_reason
+    def _aware(dt: datetime) -> datetime:
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+    if _aware(appt.scheduled_end) <= _aware(appt.scheduled_start):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Appointment end time must be after start time.")
+
+    if payload.teleconsultation_link is not None:
+        if not (doctor and doctor.user_id == user.id):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the consulting doctor can set the meeting link.")
+        if appt.appointment_type != "teleconsultation":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Meeting links apply to teleconsultations only.")
+        if not is_valid_meet_link(payload.teleconsultation_link):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Only Google Meet links of the form https://meet.google.com/abc-defg-hij are accepted.",
+            )
+        appt.teleconsultation_link = payload.teleconsultation_link.strip()
+        appt.meeting_provider = "google_meet_manual"
+        _create_notification(
+            db,
+            user_id=patient.user_id,
+            category="appointment",
+            title="Video consultation link ready",
+            preview="Your doctor added a Google Meet link to your upcoming teleconsultation.",
+            action_url="/patient/appointments",
+        )
 
     db.commit()
-    return {"id": str(appt.id), "status": appt.status}
+    return {"id": str(appt.id), "status": appt.status, "teleconsultation_link": appt.teleconsultation_link}
 
 
 # ---------------- CONSENT & PATIENT ACCESS LOG ----------------

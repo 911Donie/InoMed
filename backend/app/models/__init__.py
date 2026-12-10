@@ -23,6 +23,7 @@ from app.models.clinical import (
     Vaccination,
     VitalMeasurement,
 )
+from app.models.features import DiseasePreventionGuide, MedicationDoseLog, SymptomLog
 from app.models.organization import (
     Department,
     Doctor,
@@ -68,5 +69,8 @@ __all__ = [
     "AIClinicalSummary",
     "AuditLog",
     "SystemConfig",
+    "SymptomLog",
+    "DiseasePreventionGuide",
+    "MedicationDoseLog",
 ]
 

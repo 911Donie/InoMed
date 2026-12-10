@@ -8,7 +8,7 @@ export interface UserProfile {
   role: UserRole;
   status: string;
   mfa_enabled: boolean;
-  preferred_language: 'en' | 'ta';
+  preferred_language: 'en' | 'ta' | 'hi';
   is_demo: boolean;
   last_login_at?: string | null;
   created_at: string;
@@ -36,6 +36,11 @@ export interface PrescriptionItem {
   duration_days: number;
   route: string;
   special_instructions?: string | null;
+  purpose?: string | null;
+  food_timing?: string | null;
+  timing_slots?: string[] | null;
+  side_effects?: string | null;
+  precautions?: string | null;
 }
 
 export interface Prescription {
@@ -127,7 +132,7 @@ export interface PatientEHR {
     lifestyle_factors: Record<string, unknown>;
     is_demo: boolean;
   };
-  allergies: Array<{ id: string; allergen: string; reaction: string; severity: string; recorded_at: string }>;
+  allergies: Array<{ id: string; allergen: string; reaction: string; severity: string; recorded_at: string; is_active?: boolean }>;
   diagnoses: Array<{
     id: string;
     icd10_code?: string;
@@ -230,3 +235,118 @@ export interface RiskIndicator {
   clinician_review_required: boolean;
 }
 
+
+// ---------------- InoMed modules ----------------
+
+export type Localised<T = string> = Partial<Record<'en' | 'ta' | 'hi', T>>;
+export type TriageLevel = 'routine' | 'attention' | 'urgent' | 'emergency';
+
+export interface SymptomLog {
+  id: string;
+  patient_id: string;
+  symptom: string;
+  severity: number;
+  onset_date?: string | null;
+  temperature_c?: number | null;
+  notes?: string | null;
+  triage_level: TriageLevel;
+  triage_reasons: string[];
+  doctors_notified: number;
+  status: 'open' | 'acknowledged' | 'resolved';
+  doctor_response?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  // present on POST response
+  advice?: Localised;
+  no_care_team?: boolean;
+  // present on doctor alert list
+  patient_name?: string;
+  medical_record_number?: string;
+}
+
+export interface PreventionGuide {
+  id: string;
+  slug: string;
+  category: 'infectious' | 'seasonal' | 'chronic' | 'lifestyle';
+  disease_name: Localised;
+  summary: Localised;
+  prevention_steps: Localised<string[]>;
+  warning_signs: Localised<string[]>;
+  keywords: string[];
+  source_citation: string;
+  status: 'pending_review' | 'approved' | 'archived';
+  author_name?: string | null;
+  approved_by_name?: string | null;
+  approved_at?: string | null;
+  review_notes?: string | null;
+  updated_at: string;
+}
+
+export interface DoseSlot {
+  slot: 'morning' | 'afternoon' | 'evening' | 'night';
+  status: 'pending' | 'taken' | 'skipped';
+}
+
+export interface MedicationScheduleItem {
+  prescription_item_id: string;
+  prescription_id: string;
+  medication_name: string;
+  dosage: string;
+  frequency: string;
+  route: string;
+  purpose?: string | null;
+  food_timing?: string | null;
+  side_effects?: string | null;
+  precautions?: string | null;
+  special_instructions?: string | null;
+  prescribed_by?: string | null;
+  start_date: string;
+  end_date: string;
+  days_left: number;
+  slots: DoseSlot[];
+}
+
+export interface MedicationSchedule {
+  date: string;
+  items: MedicationScheduleItem[];
+  doses_total: number;
+  doses_taken: number;
+}
+
+export interface Adherence {
+  patient_id: string;
+  days: number;
+  overall_percent: number | null;
+  items: { prescription_item_id: string; medication_name: string; dosage: string; expected: number; taken: number; skipped: number; percent: number | null }[];
+}
+
+export interface AppointmentRow {
+  id: string;
+  patient_id: string;
+  patient_name: string;
+  doctor_id: string;
+  doctor_name: string;
+  doctor_specialisation?: string | null;
+  scheduled_start: string;
+  scheduled_end: string;
+  appointment_type: 'in_person' | 'teleconsultation' | 'rural_clinic';
+  reason: string;
+  status: string;
+  is_follow_up: boolean;
+  teleconsultation_link?: string | null;
+  meeting_provider?: string | null;
+  meeting_link_pending?: boolean;
+  priority?: 'routine' | 'soon' | 'urgent';
+  is_demo: boolean;
+}
+
+export interface FollowUpSuggestion {
+  patient_id: string;
+  based_on_symptom: { id: string; symptom: string; triage_level: TriageLevel } | null;
+  suggested_mode: 'in_person' | 'teleconsultation';
+  suggested_priority: 'routine' | 'soon' | 'urgent';
+  within_days: number;
+  rationale: string;
+  google_meet_auto: boolean;
+}
