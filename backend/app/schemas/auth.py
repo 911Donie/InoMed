@@ -12,7 +12,7 @@ class RegisterPatientRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=2, max_length=200)
     phone_number: str | None = Field(default=None, max_length=32)
-    preferred_language: str = Field(default="en", pattern="^(en|ta)$")
+    preferred_language: str = Field(default="en", pattern="^(en|ta|hi)$")
     date_of_birth: date | None = None
     biological_sex: str = "unknown"
     blood_group: str = "unknown"
@@ -26,7 +26,7 @@ class RegisterDoctorRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=2, max_length=200)
     phone_number: str | None = Field(default=None, max_length=32)
-    preferred_language: str = Field(default="en", pattern="^(en|ta)$")
+    preferred_language: str = Field(default="en", pattern="^(en|ta|hi)$")
     medical_license_number: str = Field(min_length=4, max_length=100)
     licensing_authority: str = Field(min_length=3, max_length=200)
     specialisation: str = Field(min_length=2, max_length=150)
@@ -111,7 +111,7 @@ class TokenResponse(BaseModel):
 class UpdateProfileRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=200)
     phone_number: str | None = None
-    preferred_language: str | None = Field(default=None, pattern="^(en|ta)$")
+    preferred_language: str | None = Field(default=None, pattern="^(en|ta|hi)$")
     address: str | None = None
     district: str | None = None
     emergency_contact_name: str | None = None

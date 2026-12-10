@@ -4,11 +4,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import ai, auth, care, documents, ehr, users_admin
+from app.api import ai, auth, care, documents, ehr, features, users_admin
 from app.core.config import get_settings
 from app.database.session import Base, SessionLocal, engine
 import app.models  # noqa: F401
 from app.services.seed_demo import seed_demo_data
+from app.services.seed_features import seed_feature_data
 
 settings = get_settings()
 
@@ -20,6 +21,7 @@ async def lifespan(app: FastAPI):
         db = SessionLocal()
         try:
             seed_demo_data(db)
+            seed_feature_data(db)
         finally:
             db.close()
     yield
@@ -28,7 +30,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     version="1.0.0",
-    description="UnifiedCare AI — Secure Unified Healthcare Management & Preventive Care Platform API",
+    description="InoMed — unified patient-doctor portal: EHR, prescriptions, prevention, symptom tracking & follow-ups",
     openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
     docs_url=f"{settings.API_V1_PREFIX}/docs",
     lifespan=lifespan,
@@ -76,4 +78,5 @@ app.include_router(ehr.router, prefix=prefix)
 app.include_router(documents.router, prefix=prefix)
 app.include_router(care.router, prefix=prefix)
 app.include_router(ai.router, prefix=prefix)
+app.include_router(features.router, prefix=prefix)
 

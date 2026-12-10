@@ -1,0 +1,189 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Bot, Send, Siren, Trash2, User } from 'lucide-react';
+import { useAccessibility } from '../contexts/AccessibilityContext';
+import { api } from '../services/api';
+import { Alert, Button, Card } from '../components/ui/Primitives';
+import { apiError } from './common';
+
+interface ChatMsg {
+  role: 'user' | 'bot';
+  text: string;
+  emergency?: boolean;
+  sources?: { title: string; citation: string }[];
+  actions?: { label: string; route: string }[];
+  disclaimer?: string;
+}
+
+const STORAGE_KEY = 'inomed_chat_history';
+
+const loadHistory = (): ChatMsg[] => {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as ChatMsg[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) => {
+  const { t, language, chatSuggestions } = useAccessibility();
+  const navigate = useNavigate();
+  const [messages, setMessages] = useState<ChatMsg[]>(loadHistory);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      // Session-only: chat history is cleared when the tab closes (health data stays off persistent storage)
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40)));
+    } catch {
+      /* ignore */
+    }
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages]);
+
+  const ask = async (question: string) => {
+    const q = question.trim();
+    if (!q || busy) return;
+    setMessages((m) => [...m, { role: 'user', text: q }]);
+    setInput('');
+    setBusy(true);
+    try {
+      const res = await api.post('/ai/assistant', { question: q, language, patient_id: patientId });
+      setMessages((m) => [
+        ...m,
+        {
+          role: 'bot',
+          text: res.data.reply,
+          emergency: res.data.emergency_escalated,
+          sources: res.data.sources,
+          actions: res.data.suggested_actions,
+          disclaimer: res.data.disclaimer,
+        },
+      ]);
+    } catch (err) {
+      setMessages((m) => [...m, { role: 'bot', text: apiError(err, t('ft_assistantUnavailable')) }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="flex h-[calc(100vh-14rem)] min-h-[480px] flex-col !p-0">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <div className="rounded-lg bg-sky-700 p-1.5 text-white">
+            <Bot className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">{t('aiAssistant')}</h2>
+            <p className="text-[11px] text-slate-500">{t('aiDisclaimer')}</p>
+          </div>
+        </div>
+        {messages.length > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => setMessages([])}>
+            <Trash2 className="h-3.5 w-3.5" /> {t('clearChat')}
+          </Button>
+        )}
+      </div>
+
+      <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/60 px-4 py-4" aria-live="polite">
+        <div className="flex gap-2">
+          <div className="mt-0.5 shrink-0 rounded-full bg-sky-100 p-1.5 text-sky-700">
+            <Bot className="h-3.5 w-3.5" />
+          </div>
+          <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm ring-1 ring-slate-200">
+            {t('chatWelcome')}
+          </div>
+        </div>
+
+        {messages.map((m, i) =>
+          m.role === 'user' ? (
+            <div key={i} className="flex justify-end gap-2">
+              <div className="max-w-[85%] whitespace-pre-line rounded-2xl rounded-tr-sm bg-sky-700 px-3.5 py-2.5 text-sm text-white">{m.text}</div>
+              <div className="mt-0.5 shrink-0 rounded-full bg-slate-200 p-1.5 text-slate-600">
+                <User className="h-3.5 w-3.5" />
+              </div>
+            </div>
+          ) : (
+            <div key={i} className="flex gap-2">
+              <div className={`mt-0.5 shrink-0 rounded-full p-1.5 ${m.emergency ? 'bg-rose-100 text-rose-700' : 'bg-sky-100 text-sky-700'}`}>
+                {m.emergency ? <Siren className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
+              </div>
+              <div className="max-w-[85%] space-y-2">
+                {m.emergency ? (
+                  <Alert tone="danger" title="108 / 112">
+                    {m.text}
+                  </Alert>
+                ) : (
+                  <div className="whitespace-pre-line rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm ring-1 ring-slate-200">
+                    {m.text}
+                  </div>
+                )}
+                {m.actions && m.actions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {m.actions.map((a, j) => (
+                      <button
+                        key={j}
+                        type="button"
+                        onClick={() => navigate(a.route)}
+                        className="rounded-full border border-sky-300 bg-white px-2.5 py-1 text-xs font-medium text-sky-800 hover:bg-sky-50"
+                      >
+                        {a.label} →
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {m.sources && m.sources.length > 0 && (
+                  <p className="text-[11px] text-slate-500">
+                    {t('sources')}: {m.sources.map((s) => `${s.title} (${s.citation})`).join(' • ')}
+                  </p>
+                )}
+              </div>
+            </div>
+          )
+        )}
+        {busy && <p className="pl-9 text-xs italic text-slate-500">{t('thinking')}</p>}
+        <div ref={endRef} />
+      </div>
+
+      <div className="border-t border-slate-200 px-4 py-3">
+        {messages.length === 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {chatSuggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => ask(s)}
+                className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 hover:border-sky-400 hover:bg-sky-50"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask(input);
+          }}
+        >
+          <input
+            aria-label={t('typeMessage')}
+            placeholder={t('typeMessage')}
+            value={input}
+            maxLength={1500}
+            onChange={(e) => setInput(e.target.value)}
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none"
+          />
+          <Button type="submit" disabled={busy || input.trim().length < 2}>
+            <Send className="h-4 w-4" /> <span className="hidden sm:inline">{t('send')}</span>
+          </Button>
+        </form>
+      </div>
+    </Card>
+  );
+};

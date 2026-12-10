@@ -20,6 +20,7 @@ get_settings.cache_clear()
 from app.database.session import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.seed_demo import seed_demo_data  # noqa: E402
+from app.services.seed_features import seed_feature_data  # noqa: E402
 
 TEST_ENGINE = create_engine(
     os.environ["DATABASE_URL"],
@@ -44,6 +45,7 @@ def setup_test_db():
     db = TestingSessionLocal()
     try:
         seed_demo_data(db)
+        seed_feature_data(db)
     finally:
         db.close()
     yield

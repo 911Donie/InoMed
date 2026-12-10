@@ -1,6 +1,8 @@
-# UnifiedCare AI — Unified Healthcare Management & Preventive Care Platform
+# InoMed — Unified Patient–Doctor Portal
 
-UnifiedCare AI is a full-stack, security-first healthcare platform connecting **Patients**, **Verified Doctors**, **Hospitals**, and **System Administrators** around a unified, immutable, version-controlled Electronic Health Record (EHR) with explainable AI insights, preventive healthcare guidance, and Tamil + English accessibility.
+InoMed is a full-stack, security-first healthcare portal connecting **Patients**, **Verified Doctors**, **Hospitals**, and **System Administrators** around one unified, version-controlled Electronic Health Record (EHR). Doctors upload and edit records; patients get a read-only view. It adds medicine details, doctor-approved disease prevention guides, a chat assistant, symptom tracking that alerts the care team, Google Meet follow-ups, and English / Tamil / Hindi support.
+
+> The project started as "UnifiedCare AI". Demo account emails still use the `unifiedcare.example` domain.
 
 ---
 
@@ -17,24 +19,40 @@ UnifiedCare AI is a full-stack, security-first healthcare platform connecting **
   - Source-traceable EHR summaries with explicit data-gap reporting and doctor review sign-off.
   - Explainable Early Risk Indicators using Pandas, NumPy, and scikit-learn trend analysis against clinically reviewed reference ranges.
   - Bilingual (English & Tamil) RAG educational assistant with prompt-injection defence and immediate emergency symptom escalation.
-- **Accessibility & Low-Resource Support**: Mobile-first UI, English + Tamil (`தமிழ்`) localisation, Low-Bandwidth Mode (switches charts to lightweight tables & disables animations), Large Text mode, and High Contrast mode.
+- **Accessibility & Low-Resource Support**: Mobile-first UI, English + Tamil (`தமிழ்`) + Hindi (`हिन्दी`) localisation, Low-Bandwidth Mode (switches charts to lightweight tables & disables animations), Large Text mode, and High Contrast mode.
+
+### InoMed feature modules
+
+| Module | Patient | Doctor |
+|---|---|---|
+| **Medicine details** (`/patient/medicines`) | Today's doses by time slot (morning/afternoon/evening/night), mark taken or skipped, 7-day adherence, purpose, food timing, side effects, precautions | Adds purpose, food timing, dose times, side effects and precautions when prescribing; sees the patient's adherence |
+| **Disease prevention library** (`/patient/prevention`, `/doctor/prevention`) | Sees **only doctor-approved** guides (cold, flu, dengue, diabetes, hypertension, ...) in EN/TA/HI | Writes guides (start as *pending review*), approves, unpublishes or archives them |
+| **Symptom tracker** (`/patient/symptoms`, `/doctor/symptoms`) | Logs symptom, severity 0–10, temperature, onset; gets instant rule-based advice | Gets a notification when a log is *attention* or worse; responds, or schedules a follow-up from the alert |
+| **Chat assistant** (`/patient/assistant`) | Chat UI in EN/TA/HI; answers from approved guides and articles, answers "my medicines / next appointment / my allergies", escalates emergencies | — |
+| **Follow-ups over Google Meet** (`/doctor/appointments`) | "Join Google Meet" button on video appointments | Suggested mode and urgency based on recent symptoms; Meet link created automatically or pasted by the doctor |
+| **Notifications** | Bell with unread count, mark one or all as read | Same |
+| **Printables** | Prescription print-out and an Emergency Health Card (blood group, allergies, conditions, medicines, emergency contact) | — |
+
+**Symptom triage** (`backend/app/ai/triage.py`) is rule-based and explainable, not diagnostic. Red-flag phrases in English, Tamil or Hindi → *emergency*; severity ≥ 8 or temperature ≥ 40 °C → *urgent*; severity ≥ 5, temperature ≥ 38 °C, the same symptom on 3+ days in a week, or a 2-point worsening → *attention*. Anything at *attention* or above notifies the patient's care-team doctors. Notification text never includes clinical details.
+
+**Google Meet setup.** Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN` (scope `calendar.events`) and video follow-ups get a Meet link through the Calendar API. The event title is generic and contains no patient data. Without these values the doctor pastes a `https://meet.google.com/xxx-xxxx-xxx` link; the server rejects anything else. `GET /api/v1/integrations/status` reports which mode is active.
 
 ---
 
 ## Project Structure
 
 ```
-unifiedcare-ai/
+InoMed/
 ├── backend/
 │   ├── app/
-│   │   ├── ai/            # Explainable risk engine, traceable summariser, RAG assistant
-│   │   ├── api/           # FastAPI routers (auth, admin, ehr, documents, care, ai)
+│   │   ├── ai/            # Risk engine, traceable summariser, chat assistant, symptom triage
+│   │   ├── api/           # FastAPI routers (auth, admin, ehr, documents, care, ai, features)
 │   │   ├── core/          # Environment settings
 │   │   ├── database/      # SQLAlchemy 2.0 session & PostgreSQL RLS context
 │   │   ├── models/        # Normalised relational ORM models
 │   │   ├── schemas/       # Pydantic v2 validation schemas
 │   │   ├── security/      # Argon2id, JWT, TOTP MFA, RBAC & record authority guards
-│   │   ├── services/      # Audit logging, encrypted private storage, demo seeder
+│   │   ├── services/      # Audit logging, encrypted storage, Google Meet, demo seeders
 │   │   └── main.py        # FastAPI app + security headers middleware
 │   ├── migrations/        # Alembic database migrations + Postgres RLS rules
 │   ├── tests/             # Automated security, authorisation, document & AI tests

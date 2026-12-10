@@ -253,6 +253,57 @@ def assert_patient_access(
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
 
 
+def authorised_patient_ids_for_doctor(db: Session, doctor: Doctor) -> set[uuid.UUID]:
+    """Patients a doctor may currently read: active, unexpired care relationships plus granted, unexpired consents."""
+    now = datetime.now(timezone.utc)
+    rel_ids = {
+        r.patient_id
+        for r in db.query(DoctorPatientRelationship.patient_id).filter(
+            DoctorPatientRelationship.doctor_id == doctor.id,
+            DoctorPatientRelationship.status == RelationshipStatus.ACTIVE.value,
+            or_(DoctorPatientRelationship.expires_at.is_(None), DoctorPatientRelationship.expires_at > now),
+        )
+    }
+    consent_ids = {
+        c.patient_id
+        for c in db.query(ConsentRecord.patient_id).filter(
+            ConsentRecord.granted_to_doctor_id == doctor.id,
+            ConsentRecord.status == ConsentStatus.GRANTED.value,
+            or_(ConsentRecord.expires_at.is_(None), ConsentRecord.expires_at > now),
+        )
+    }
+    return rel_ids | consent_ids
+
+
+def care_team_doctor_user_ids(db: Session, patient_id: uuid.UUID) -> set[uuid.UUID]:
+    """User ids of verified doctors who are currently authorised for this patient (used for symptom alerts)."""
+    now = datetime.now(timezone.utc)
+    doctor_ids = {
+        r.doctor_id
+        for r in db.query(DoctorPatientRelationship.doctor_id).filter(
+            DoctorPatientRelationship.patient_id == patient_id,
+            DoctorPatientRelationship.status == RelationshipStatus.ACTIVE.value,
+            or_(DoctorPatientRelationship.expires_at.is_(None), DoctorPatientRelationship.expires_at > now),
+        )
+    } | {
+        c.granted_to_doctor_id
+        for c in db.query(ConsentRecord.granted_to_doctor_id).filter(
+            ConsentRecord.patient_id == patient_id,
+            ConsentRecord.granted_to_doctor_id.is_not(None),
+            ConsentRecord.status == ConsentStatus.GRANTED.value,
+            or_(ConsentRecord.expires_at.is_(None), ConsentRecord.expires_at > now),
+        )
+    }
+    if not doctor_ids:
+        return set()
+    return {
+        d.user_id
+        for d in db.query(Doctor).filter(
+            Doctor.id.in_(doctor_ids), Doctor.verification_status == VerificationStatus.APPROVED.value
+        )
+    }
+
+
 def assert_doctor_record_amendment_authority(
     db: Session,
     *,

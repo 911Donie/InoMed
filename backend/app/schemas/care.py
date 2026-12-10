@@ -13,6 +13,7 @@ class AppointmentCreate(BaseModel):
     appointment_type: str = Field(default="in_person", pattern="^(in_person|teleconsultation|rural_clinic)$")
     reason: str = Field(min_length=3, max_length=1000)
     is_follow_up: bool = False
+    priority: str = Field(default="routine", pattern="^(routine|soon|urgent)$")
 
 
 class AppointmentUpdate(BaseModel):
@@ -20,6 +21,8 @@ class AppointmentUpdate(BaseModel):
     scheduled_end: datetime | None = None
     status: str | None = Field(default=None, pattern="^(scheduled|rescheduled|completed|cancelled)$")
     cancellation_reason: str | None = None
+    # Doctor may attach a Google Meet link manually when automatic creation is not configured
+    teleconsultation_link: str | None = Field(default=None, max_length=512)
 
 
 class ConsentCreate(BaseModel):
@@ -66,7 +69,7 @@ class PreventivePlanReview(BaseModel):
 
 class AIAssistantQuery(BaseModel):
     question: str = Field(min_length=2, max_length=1500)
-    language: str = Field(default="en", pattern="^(en|ta)$")
+    language: str = Field(default="en", pattern="^(en|ta|hi)$")
     patient_id: uuid.UUID | None = None
 
 

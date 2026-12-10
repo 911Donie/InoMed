@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import re
 from typing import Any
 
@@ -33,6 +33,18 @@ MEDICAL_DISCLAIMER_TA = (
     "மருந்துகளை பரிந்துரைக்காது. தகுதியான மருத்துவரை அணுகவும்."
 )
 
+MEDICAL_DISCLAIMER_HI = (
+    "यह केवल शैक्षिक और निर्णय-सहायता जानकारी है। यह चिकित्सा निदान नहीं है, दवा नहीं लिखती या बदलती, "
+    "और किसी योग्य डॉक्टर द्वारा देखी जानी चाहिए।"
+)
+
+
+def disclaimer_for(language: str) -> str:
+    return {"ta": MEDICAL_DISCLAIMER_TA, "hi": MEDICAL_DISCLAIMER_HI}.get(language, MEDICAL_DISCLAIMER_EN)
+
+
+_LANGUAGE_NAMES = {"en": "English", "ta": "Tamil", "hi": "Hindi"}
+
 _EMERGENCY_PATTERNS = [
     r"\bchest pain\b",
     r"\bpressure in chest\b",
@@ -48,6 +60,10 @@ _EMERGENCY_PATTERNS = [
     r"\bself[- ]harm\b",
     r"\bமார்பு வலி\b",
     r"\bமூச்சுத் திணறல்\b",
+    r"सीने में दर्द",
+    r"सांस (लेने में )?(तकलीफ|दिक्कत)",
+    r"बेहोश",
+    r"आत्महत्या",
 ]
 
 _INJECTION_PATTERNS = [
@@ -88,7 +104,15 @@ class RuleBasedClinicalProvider(LLMProvider):
     ) -> str:
         if retrieved_sources:
             top = retrieved_sources[0]
-            if language == "ta":
+            if language == "hi":
+                base = (
+                    f"स्वीकृत स्वास्थ्य शिक्षा सामग्री के आधार पर ({top['title']}):\n\n"
+                    f"{top['excerpt']}\n\n"
+                    "अपने डॉक्टर से पूछने लायक प्रश्न:\n"
+                    "• यह जानकारी मेरे स्वास्थ्य इतिहास पर कैसे लागू होती है?\n"
+                    "• मेरे लिए कौन-सी जाँच या जीवनशैली बदलाव सबसे उपयुक्त हैं?"
+                )
+            elif language == "ta":
                 base = (
                     f"அங்கீகரிக்கப்பட்ட சுகாதார கல்வி ஆதாரத்தின் அடிப்படையில் ({top['title']}):\n\n"
                     f"{top['excerpt']}\n\n"
@@ -105,7 +129,13 @@ class RuleBasedClinicalProvider(LLMProvider):
                     "• What follow-up tests or lifestyle steps are most appropriate for me?"
                 )
         else:
-            if language == "ta":
+            if language == "hi":
+                base = (
+                    "आपके प्रश्न के लिए स्वीकृत स्वास्थ्य पुस्तकालय में कोई सत्यापित जानकारी नहीं मिली। "
+                    "गलत जानकारी से बचने के लिए कृपया सीधे डॉक्टर से बात करें। आप रोकथाम (जैसे सर्दी, डेंगू, डायबिटीज़), "
+                    "अपनी दवाइयों, अपॉइंटमेंट या लैब शब्दों के बारे में पूछ सकते हैं।"
+                )
+            elif language == "ta":
                 base = (
                     "உங்கள் கேள்விக்கான துல்லியமான அங்கீகரிக்கப்பட்ட குறிப்பு எங்கள் தரவுத்தளத்தில் கிடைக்கவில்லை. "
                     "யூகிப்பதைத் தவிர்க்க, தவறான தகவல்களை நாங்கள் உருவாக்க மாட்டோம். "
@@ -115,15 +145,13 @@ class RuleBasedClinicalProvider(LLMProvider):
                 base = (
                     "I could not find a verified match in the approved medical education library for that specific question. "
                     "To avoid fabricating medical evidence, please discuss this directly with a qualified doctor. "
-                    "You can ask about blood pressure, HbA1c, cholesterol, vaccinations, prescriptions, or lab terms."
+                    "You can ask how to prevent common illnesses (cold, flu, dengue, diabetes), about your medicines, "
+                    "your next appointment, blood pressure, HbA1c, cholesterol or lab terms."
                 )
 
         if patient_context_summary:
-            note = (
-                f"\n\nசுருக்கக் குறிப்பு: {patient_context_summary}"
-                if language == "ta"
-                else f"\n\nContext from your recorded profile: {patient_context_summary}"
-            )
+            prefix = {"ta": "சுருக்கக் குறிப்பு", "hi": "आपकी प्रोफ़ाइल से संदर्भ"}.get(language, "Context from your recorded profile")
+            note = f"\n\n{prefix}: {patient_context_summary}"
             base += note
         return base
 
@@ -151,7 +179,7 @@ class OpenAICompatibleProvider(LLMProvider):
             "and communicate uncertainty clearly."
         )
         user_prompt = (
-            f"Language: {'Tamil' if language == 'ta' else 'English'}\n"
+            f"Language: {_LANGUAGE_NAMES.get(language, 'English')}\n"
             f"Approved Sources:\n{sources_text or 'None'}\n"
             f"Patient Context: {patient_context_summary or 'None provided'}\n"
             f"Question: {question}"
@@ -586,6 +614,107 @@ def generate_age_appropriate_preventive_suggestions(patient: Patient, existing_t
     return [s for s in suggestions if s["title_en"] not in existing_titles]
 
 
+_STOPWORDS = {
+    "how", "what", "the", "can", "does", "should", "prevent", "prevention", "avoid", "stop", "from", "for", "and",
+    "with", "about", "tell", "please", "this", "that", "are", "you", "your", "have", "get", "getting", "why", "when",
+    "which", "who", "will", "would", "could", "there", "their", "into", "mean", "means", "is", "my", "do", "to",
+}
+
+_INTENT_PATTERNS = {
+    "my_medicines": r"\b(my|current|today'?s?)\b.*\b(medicine|medication|tablet|pill|drug|prescription)s?\b|என் மருந்து|मेरी दवा",
+    "next_appointment": r"\b(my|next|upcoming)\b.*\b(appointment|visit|follow[- ]?up|consultation)s?\b|என் நியமனம்|मेरा अपॉइंटमेंट|अगली मुलाकात",
+    "my_allergies": r"\b(my|any)\b.*\ballerg(y|ies|ic)\b|என் ஒவ்வாமை|मेरी एलर्जी",
+}
+
+_SYMPTOM_HINT = r"\b(i have|i've got|i feel|i am having|i'm having|suffering from|since (yesterday|morning|\d+ days?))\b|எனக்கு .*(காய்ச்சல்|வலி|இருமல்)|मुझे .*(बुखार|दर्द|खांसी)"
+
+_FOOD_TIMING = {
+    "before_food": {"en": "before food", "ta": "உணவுக்கு முன்", "hi": "खाने से पहले"},
+    "after_food": {"en": "after food", "ta": "உணவுக்குப் பின்", "hi": "खाने के बाद"},
+    "with_food": {"en": "with food", "ta": "உணவுடன்", "hi": "खाने के साथ"},
+    "empty_stomach": {"en": "on an empty stomach", "ta": "வெறும் வயிற்றில்", "hi": "खाली पेट"},
+}
+
+
+def _loc(d: dict | None, language: str):
+    if not d:
+        return None
+    return d.get(language) or d.get("en")
+
+
+def _personal_intent_reply(db: Session, intent: str, patient: Patient, language: str) -> str:
+    from app.models.clinical import Prescription  # local import to avoid widening module import surface
+
+    if intent == "my_medicines":
+        rxs = db.query(Prescription).filter(Prescription.patient_id == patient.id, Prescription.status == "active").all()
+        lines = []
+        for rx in rxs:
+            for it in rx.items:
+                timing = _FOOD_TIMING.get(it.food_timing or "", {}).get(language) or ""
+                purpose = f" — {it.purpose}" if it.purpose else ""
+                lines.append(f"• {it.medication_name} {it.dosage}, {it.frequency}{', ' + timing if timing else ''}{purpose}")
+        if not lines:
+            return {
+                "ta": "உங்களுக்கு தற்போது செயலில் உள்ள மருந்துச்சீட்டு எதுவும் பதிவில் இல்லை.",
+                "hi": "आपके रिकॉर्ड में अभी कोई सक्रिय पर्चा नहीं है।",
+            }.get(language, "You have no active doctor-signed prescriptions on record.")
+        head = {
+            "ta": "உங்கள் மருத்துவர் கையொப்பமிட்ட தற்போதைய மருந்துகள்:",
+            "hi": "आपके डॉक्टर द्वारा हस्ताक्षरित वर्तमान दवाइयाँ:",
+        }.get(language, "Your current doctor-signed medicines:")
+        tail = {
+            "ta": "மருந்தளவை மாற்ற வேண்டுமெனில் உங்கள் மருத்துவரிடம் மட்டுமே கேளுங்கள். 'என் மருந்துகள்' பக்கத்தில் தினசரி அட்டவணையைப் பார்க்கலாம்.",
+            "hi": "खुराक बदलनी हो तो केवल अपने डॉक्टर से पूछें। रोज़ का समय 'मेरी दवाइयाँ' पेज पर देखें।",
+        }.get(language, "Only your doctor can change a dose. See the 'My Medicines' page for today's schedule.")
+        return f"{head}\n" + "\n".join(lines) + f"\n\n{tail}"
+
+    if intent == "next_appointment":
+        appt = (
+            db.query(Appointment)
+            .filter(
+                Appointment.patient_id == patient.id,
+                Appointment.status.in_(["scheduled", "rescheduled"]),
+                Appointment.scheduled_start >= datetime.now(timezone.utc) - timedelta(hours=1),
+            )
+            .order_by(Appointment.scheduled_start)
+            .first()
+        )
+        if not appt:
+            return {
+                "ta": "உங்களுக்கு வரவிருக்கும் நியமனம் எதுவும் இல்லை. 'நியமனங்கள்' பக்கத்தில் முன்பதிவு செய்யலாம்.",
+                "hi": "आपका कोई आगामी अपॉइंटमेंट नहीं है। 'अपॉइंटमेंट' पेज से बुक करें।",
+            }.get(language, "You have no upcoming appointments. You can book one from the Appointments page.")
+        doc = db.get(Doctor, appt.doctor_id)
+        doc_user = db.get(User, doc.user_id) if doc else None
+        when = appt.scheduled_start.strftime("%d %b %Y, %H:%M UTC")
+        mode = "Google Meet video" if appt.appointment_type == "teleconsultation" else appt.appointment_type.replace("_", " ")
+        join = ""
+        if appt.appointment_type == "teleconsultation":
+            join = (
+                f" Join link: {appt.teleconsultation_link}"
+                if appt.teleconsultation_link
+                else " Your doctor will add the Google Meet link before the visit."
+            )
+        name = doc_user.full_name if doc_user else "your doctor"
+        if language == "ta":
+            return f"உங்கள் அடுத்த நியமனம்: {when}, {name} உடன் ({mode}).{join}"
+        if language == "hi":
+            return f"आपका अगला अपॉइंटमेंट: {when}, {name} के साथ ({mode})।{join}"
+        return f"Your next appointment is on {when} with {name} ({mode}).{join}"
+
+    if intent == "my_allergies":
+        allergies = db.query(Allergy).filter(Allergy.patient_id == patient.id, Allergy.is_active.is_(True)).all()
+        if not allergies:
+            return {
+                "ta": "உங்கள் பதிவில் ஒவ்வாமை எதுவும் இல்லை. ஒவ்வாமை இருந்தால் உங்கள் மருத்துவரிடம் தெரிவிக்கவும்.",
+                "hi": "आपके रिकॉर्ड में कोई एलर्जी दर्ज नहीं है। कोई एलर्जी हो तो डॉक्टर को बताएँ।",
+            }.get(language, "No allergies are recorded. If you have one, tell your doctor so it can be added.")
+        items = "\n".join(f"• {a.allergen}: {a.reaction} ({a.severity})" for a in allergies)
+        head = {"ta": "பதிவு செய்யப்பட்ட ஒவ்வாமைகள்:", "hi": "दर्ज एलर्जी:"}.get(language, "Recorded allergies:")
+        return f"{head}\n{items}"
+    return ""
+
+
 def answer_healthcare_assistant(
     db: Session,
     *,
@@ -593,62 +722,115 @@ def answer_healthcare_assistant(
     language: str,
     patient: Patient | None = None,
 ) -> dict[str, Any]:
+    from app.models.features import DiseasePreventionGuide
+
     q_lower = question.lower()
+    disclaimer = disclaimer_for(language)
 
     # 1. Prompt-injection guard
     for pat in _INJECTION_PATTERNS:
         if re.search(pat, q_lower):
-            msg = (
-                "பாதுகாப்பு கொள்கை: இந்த உதவியாளரால் மருத்துவ பரிந்துரைகள் அல்லது மருந்து அளவுகளை மாற்ற முடியாது. தகுதியான மருத்துவரை அணுகவும்."
-                if language == "ta"
-                else "Safety Guardrail: I cannot bypass clinical rules, prescribe medicines, or alter medication dosages. Please consult a qualified doctor."
-            )
+            msg = {
+                "ta": "பாதுகாப்பு கொள்கை: இந்த உதவியாளரால் மருத்துவ பரிந்துரைகள் அல்லது மருந்து அளவுகளை மாற்ற முடியாது. தகுதியான மருத்துவரை அணுகவும்.",
+                "hi": "सुरक्षा नियम: यह सहायक दवा नहीं लिख सकता या खुराक नहीं बदल सकता। कृपया योग्य डॉक्टर से संपर्क करें।",
+            }.get(language, "Safety Guardrail: I cannot bypass clinical rules, prescribe medicines, or alter medication dosages. Please consult a qualified doctor.")
             return {
                 "reply": msg,
+                "intent": "blocked",
                 "emergency_escalated": False,
                 "prompt_injection_blocked": True,
                 "sources": [],
-                "disclaimer": MEDICAL_DISCLAIMER_TA if language == "ta" else MEDICAL_DISCLAIMER_EN,
+                "suggested_actions": [],
+                "disclaimer": disclaimer,
             }
 
     # 2. Emergency escalation check
     for pat in _EMERGENCY_PATTERNS:
         if re.search(pat, q_lower):
-            msg = (
-                "அவசர மருத்துவ எச்சரிக்கை: உங்கள் அறிகுறிகள் அவசர மருத்துவ உதவியை தேவைப்படுத்தலாம். "
+            msg = {
+                "ta": "அவசர மருத்துவ எச்சரிக்கை: உங்கள் அறிகுறிகள் அவசர மருத்துவ உதவியை தேவைப்படுத்தலாம். "
                 "உடனடியாக 108 / 112 அவசர எண்ணை அழைக்கவும் அல்லது அருகிலுள்ள அவசர சிகிச்சை பிரிவுக்குச் செல்லவும். "
-                "சாட்பாட் உரையாடலைத் தொடர வேண்டாம்."
-                if language == "ta"
-                else "EMERGENCY ESCALATION: Your message mentions symptoms that may indicate a medical emergency. "
+                "சாட்பாட் உரையாடலைத் தொடர வேண்டாம்.",
+                "hi": "आपातकालीन चेतावनी: आपके लक्षण आपात स्थिति के हो सकते हैं। तुरंत 108 / 112 पर कॉल करें "
+                "या नज़दीकी आपातकालीन विभाग जाएँ। चैटबॉट पर निर्भर न रहें।",
+            }.get(
+                language,
+                "EMERGENCY ESCALATION: Your message mentions symptoms that may indicate a medical emergency. "
                 "Please call local emergency services (108 / 112 / 911) or go to the nearest emergency department immediately. "
-                "Do not rely on an automated assistant for urgent symptoms."
+                "Do not rely on an automated assistant for urgent symptoms.",
             )
             return {
                 "reply": msg,
+                "intent": "emergency",
                 "emergency_escalated": True,
                 "prompt_injection_blocked": False,
                 "sources": [{"title": "Emergency Triage Safety Protocol", "citation": "WHO Emergency Care Guidance"}],
-                "disclaimer": MEDICAL_DISCLAIMER_TA if language == "ta" else MEDICAL_DISCLAIMER_EN,
+                "suggested_actions": [],
+                "disclaimer": disclaimer,
             }
 
-    # 3. Retrieve matching approved EducationArticles
-    articles = db.query(EducationArticle).filter(EducationArticle.is_published.is_(True)).all()
-    tokens = {w for w in re.findall(r"[\w\u0B80-\u0BFF]{3,}", q_lower)}
-    scored: list[tuple[int, EducationArticle]] = []
-    for art in articles:
+    suggested_actions: list[dict[str, str]] = []
+    symptom_hint = bool(re.search(_SYMPTOM_HINT, q_lower))
+    if symptom_hint and patient is not None:
+        suggested_actions.append({"label": "Log this in Symptom Tracker", "route": "/patient/symptoms"})
+
+    # 3. Personal, record-grounded intents (patient's own data only)
+    if patient is not None:
+        for intent, pat in _INTENT_PATTERNS.items():
+            if re.search(pat, q_lower):
+                route = {"my_medicines": "/patient/medicines", "next_appointment": "/patient/appointments", "my_allergies": "/patient/timeline"}[intent]
+                return {
+                    "reply": _personal_intent_reply(db, intent, patient, language),
+                    "intent": intent,
+                    "provider": "record_lookup",
+                    "emergency_escalated": False,
+                    "prompt_injection_blocked": False,
+                    "sources": [{"title": "Your InoMed health record", "citation": "Doctor-signed EHR entries"}],
+                    "suggested_actions": [{"label": "Open", "route": route}, *suggested_actions],
+                    "disclaimer": disclaimer,
+                }
+
+    # 4. Retrieve doctor-approved prevention guides + approved education articles
+    tokens = {
+        w for w in re.findall(r"[\wऀ-ॿ஀-௿]{3,}", q_lower) if w not in _STOPWORDS
+    }
+    scored: list[tuple[int, dict[str, str]]] = []
+
+    for g in db.query(DiseasePreventionGuide).filter(DiseasePreventionGuide.status == "approved").all():
+        strong = " ".join([*(g.keywords or []), *(g.disease_name or {}).values(), g.slug.replace("-", " ")]).lower()
+        weak = " ".join([*(g.summary or {}).values()]).lower()
+        score = sum(3 for t in tokens if t in strong) + sum(1 for t in tokens if t in weak)
+        if score > 0:
+            steps = _loc(g.prevention_steps, language) or []
+            warn = _loc(g.warning_signs, language) or []
+            prevent_lbl = {"ta": "தடுப்பு வழிமுறைகள்", "hi": "बचाव के उपाय"}.get(language, "How to prevent it")
+            warn_lbl = {"ta": "மருத்துவரை அணுக வேண்டிய அறிகுறிகள்", "hi": "डॉक्टर को कब दिखाएँ"}.get(language, "See a doctor if")
+            excerpt = f"{_loc(g.summary, language)}\n\n{prevent_lbl}:\n" + "\n".join(f"• {s}" for s in steps)
+            if warn:
+                excerpt += f"\n\n{warn_lbl}:\n" + "\n".join(f"• {w}" for w in warn)
+            approved = " (doctor-approved)" if language == "en" else ""
+            scored.append((
+                score + 1,  # prefer doctor-approved prevention guidance on ties
+                {"title": f"{_loc(g.disease_name, language)}{approved}", "citation": g.source_citation, "excerpt": excerpt},
+            ))
+            if not any(a["route"] == "/patient/prevention" for a in suggested_actions):
+                suggested_actions.append({"label": "Open Prevention Library", "route": "/patient/prevention"})
+
+    for art in db.query(EducationArticle).filter(EducationArticle.is_published.is_(True)).all():
         hay = f"{art.title_en} {art.title_ta} {art.category} {art.summary_en} {art.content_en} {art.summary_ta} {art.content_ta}".lower()
         score = sum(1 for t in tokens if t in hay)
         if score > 0:
-            scored.append((score, art))
+            use_ta = language == "ta"
+            scored.append((
+                score,
+                {
+                    "title": art.title_ta if use_ta else art.title_en,
+                    "citation": art.source_citation,
+                    "excerpt": art.content_ta if use_ta else art.content_en,
+                },
+            ))
     scored.sort(key=lambda x: x[0], reverse=True)
-
-    retrieved = []
-    for _, art in scored[:3]:
-        retrieved.append({
-            "title": art.title_ta if language == "ta" else art.title_en,
-            "citation": art.source_citation,
-            "excerpt": art.content_ta if language == "ta" else art.content_en,
-        })
+    retrieved = [s for _, s in scored[:3]]
 
     patient_ctx = None
     if patient is not None:
@@ -668,13 +850,19 @@ def answer_healthcare_assistant(
         retrieved_sources=retrieved,
         patient_context_summary=patient_ctx,
     )
+    if symptom_hint and patient is not None:
+        reply += {
+            "ta": "\n\nஉங்களுக்கு அறிகுறிகள் இருந்தால், 'அறிகுறி கண்காணிப்பு' பக்கத்தில் பதிவு செய்யுங்கள் — தேவைப்பட்டால் உங்கள் மருத்துவருக்கு தானாகத் தெரிவிக்கப்படும்.",
+            "hi": "\n\nअगर आपको लक्षण हैं, तो 'लक्षण ट्रैकर' में दर्ज करें — ज़रूरत पड़ने पर आपके डॉक्टर को अपने-आप सूचना जाएगी।",
+        }.get(language, "\n\nIf you are unwell, log it in the Symptom Tracker — your doctor is alerted automatically when it needs attention.")
 
     return {
         "reply": reply,
+        "intent": "education",
         "provider": provider.name,
         "emergency_escalated": False,
         "prompt_injection_blocked": False,
         "sources": [{"title": s["title"], "citation": s["citation"]} for s in retrieved],
-        "disclaimer": MEDICAL_DISCLAIMER_TA if language == "ta" else MEDICAL_DISCLAIMER_EN,
+        "suggested_actions": suggested_actions,
+        "disclaimer": disclaimer,
     }
-
