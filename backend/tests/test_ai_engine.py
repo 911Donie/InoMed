@@ -186,26 +186,16 @@ def test_key_is_encrypted_never_returned_and_needs_a_passing_test(client, vendor
     assert gone["active_provider"] is None
 
 
-def _say(client, headers, text):
-    item = next(i for i in client.get(f"{API}/teach-back/me", headers=headers).json())
-    s = client.post(f"{API}/teach-back/start", json={"prescription_item_id": item["prescription_item_id"]}, headers=headers).json()
-    return client.post(f"{API}/teach-back/{s['id']}/say", json={"text": text}, headers=headers)
-
-
 def test_ai_hears_dialect_but_cannot_invent_words(client, vendor, engine_on):
     farida = auth_headers(client, "farida.demo@unifiedcare.example")
-    vendor.answer = {"items": [
-        {"kind": "time_of_day", "value": "night", "quote": "padukka pora neram"},
-        {"kind": "food", "value": "before_food", "quote": "before eating"},  # the patient never said this
+    vendor.answer = {"symptoms": [
+        {"symptom": "dizziness", "quote": "thala suthuthu"},
+        {"symptom": "fever", "quote": "burning hot"},  # the patient never said this
     ]}
-    r = _say(client, farida, "padukka pora neram one maathirai, my number is 98400 12345 says Farida").json()
-    topics = {t["topic"]: t for t in r["topics"]}
-    assert topics["timing"]["status"] == "understood" and topics["timing"]["via"] == "ai" and r["engine"] == "OpenAI"
-    assert topics["food"]["status"] == "open"
-    body = vendor.requests[0]["body"]
-    # Name and number are gone, and nothing about the prescription was sent: the AI never sees the right answer
-    assert body["input"][0]["content"][0]["text"] == "<patient_words>padukka pora neram one maathirai, my number is [contact] says [name]</patient_words>"
-    assert "Ferrous" not in json.dumps(body)
+    r = client.post(f"{API}/check-in/parse", json={"text": "thala suthuthu, my number is 98400 12345 says Farida"}, headers=farida).json()
+    assert [x["key"] for x in r["symptoms"]] == ["dizziness"] and r["engine"] == "OpenAI"
+    # Name and number are gone before anything is sent
+    assert vendor.requests[0]["body"]["input"][0]["content"][0]["text"] == "<patient_words>thala suthuthu, my number is [contact] says [name]</patient_words>"
 
 
 def test_patient_can_say_no_and_limits_hold(client, vendor, engine_on, db_session):
@@ -248,18 +238,63 @@ def test_ai_symptom_cannot_undo_a_no(client, vendor, engine_on):
     assert [s["key"] for s in r["symptoms"]] == ["dizziness"] and r["engine"] == "OpenAI"
 
 
-def test_assistant_must_name_an_approved_source(client, vendor, engine_on):
+def _chat(client, headers, question, **more):
+    return client.post(f"{API}/ai/assistant", json={"question": question, "language": "en", **more}, headers=headers).json()
+
+
+def test_chatbot_uses_the_engine_and_model_the_admin_chose(client, vendor, engine_on, db_session):
+    """Also where no guide or note matches, for prevention, for small talk and for questions about a medicine."""
     h = auth_headers(client, "patient.demo@unifiedcare.example")
-    ask_it = lambda: client.post(f"{API}/ai/assistant", json={"question": "How do I prevent dengue?", "language": "en"}, headers=h).json()
-    vendor.answer = {"answered": True, "reply": "Empty standing water every week.", "used_sources": [1]}
-    good = ask_it()
+    db_session.query(AIProviderKey).filter_by(provider="openai").one().model = "the-admins-model"
+    db_session.commit()
+    vendor.answer = {"emergency": False, "reply": "From the engine.", "used_sources": []}
+    questions = ["hello", "Why do we yawn?", "How do I prevent dengue?", "How can I prevent acidity?", "What helps with a headache?", "Can I eat grapefruit with amlodipine?"]
+    for q in questions:
+        vendor.requests.clear()
+        r = _chat(client, h, q)
+        assert r["reply"].startswith("From the engine.") and r["engine"] == "OpenAI", q
+        assert [x["body"]["model"] for x in vendor.requests] == ["the-admins-model"], q
+        assert r["sources"] == []  # nothing is shown as a source when the engine used none
+    assert "From your prescription:" in r["reply"] and "5 mg" in r["reply"]  # added here, never sent
+    assert "5 mg" not in json.dumps(vendor.requests[0]["body"])
+
+
+def test_chatbot_answers_from_the_record_without_the_engine(client, vendor, engine_on):
+    h = auth_headers(client, "patient.demo@unifiedcare.example")
+    for q in ("What are my current medicines?", "When is my next appointment?", "who is my doctor?", "what medicine should I take now?", "When do I take amlodipine?"):
+        assert not _chat(client, h, q).get("engine"), q
+    assert vendor.requests == []
+
+
+def test_chatbot_drops_invented_sources_and_doses(client, vendor, engine_on):
+    h = auth_headers(client, "patient.demo@unifiedcare.example")
+    vendor.answer = {"emergency": False, "reply": "Empty standing water every week.", "used_sources": [1]}
+    good = _chat(client, h, "How do I prevent dengue?")
     assert good["reply"].startswith("Empty standing water") and good["engine"] == "OpenAI" and len(good["sources"]) == 1
-    vendor.answer = {"answered": True, "reply": "Drink bleach.", "used_sources": [9]}
-    bad = ask_it()
-    assert "bleach" not in bad["reply"] and bad["engine"] is None
-    vendor.requests.clear()
-    assert client.post(f"{API}/ai/assistant", json={"question": "I have chest pain", "language": "en"}, headers=h).json()["emergency_escalated"]
-    assert vendor.requests == []  # an emergency never waits for an AI
+    for bad in ({"reply": "Drink bleach.", "used_sources": [9]}, {"reply": "Take 650 mg of paracetamol.", "used_sources": []}):
+        vendor.answer = {"emergency": False, **bad}
+        r = _chat(client, h, "How do I prevent dengue?")
+        assert bad["reply"] not in r["reply"] and r["engine"] is None and r["ai_why"] == "rejected"
+    assert not tasks.names_a_dose("Aim for an LDL below 100 mg/dL.")
+    assert not tasks.names_a_dose("500 mg is a common strength.", "Is 500 mg a lot?")
+
+
+def test_emergencies_never_depend_on_the_engine(client, vendor, engine_on):
+    h = auth_headers(client, "patient.demo@unifiedcare.example")
+    assert _chat(client, h, "I have chest pain")["emergency_escalated"]
+    assert vendor.requests == []  # it never waits for an AI
+    vendor.answer = {"emergency": True, "reply": "Wait and see.", "used_sources": []}
+    r = _chat(client, h, "My face is drooping on one side all of a sudden")
+    assert r["emergency_escalated"] and "108" in r["reply"] and "Wait" not in r["reply"]
+
+
+def test_chatbot_says_why_the_engine_did_not_answer(client, vendor, engine_on):
+    new = auth_headers(client, "patient2.demo@unifiedcare.example")
+    r = _chat(client, new, "Why do we yawn?")
+    assert r["ai_why"] == "not_allowed" and vendor.requests == []
+    vendor.status = 500
+    r = _chat(client, auth_headers(client, "patient.demo@unifiedcare.example"), "hello")
+    assert r["ai_why"] == "busy" and r["intent"] == "greeting" and r["reply"]
 
 
 def test_strip_photo_is_read_by_ai_and_judged_by_rules(client, vendor, engine_on):
@@ -288,7 +323,7 @@ def test_simulated_patient_uses_ai_but_rules_decide_what_was_covered(client, ven
 
 def test_assistant_gets_the_notes_and_the_question_but_not_the_record(client, vendor, engine_on):
     h = auth_headers(client, "patient.demo@unifiedcare.example")
-    vendor.answer = {"answered": True, "reply": "Rest and drink water.", "used_sources": [1]}
+    vendor.answer = {"emergency": False, "reply": "Rest and drink water.", "used_sources": [1]}
     body = {"question": "What helps with a headache?", "language": "en", "history": [
         {"role": "user", "text": "I slept badly"}, {"role": "bot", "text": "Your medicine is Amlodipine 5 mg"},
     ]}

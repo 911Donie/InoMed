@@ -10,14 +10,14 @@ import math
 MIN_CELL = 5
 
 SYNDROMES = {
-    "fever": {"symptoms": {"fever"}, "guide": "dengue"},
-    "stomach": {"symptoms": {"diarrhoea", "vomiting"}, "guide": "typhoid"},
-    "respiratory": {"symptoms": {"cough", "sore_throat", "breathlessness", "runny_nose"}, "guide": "common-cold"},
+    "fever": {"fever"},
+    "stomach": {"diarrhoea", "vomiting"},
+    "respiratory": {"cough", "sore_throat", "breathlessness", "runny_nose"},
 }
 
 
 def syndromes_of(symptom_keys) -> list[str]:
-    return [name for name, spec in SYNDROMES.items() if spec["symptoms"] & set(symptom_keys)]
+    return [name for name, symptoms in SYNDROMES.items() if symptoms & set(symptom_keys)]
 
 
 def assess(daily: dict[date, int], today: date) -> dict:

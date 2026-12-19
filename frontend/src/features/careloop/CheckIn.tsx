@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Leaf } from 'lucide-react';
 import { useAccessibility } from '../../contexts/AccessibilityContext';
 import { api } from '../../services/api';
 import { Localised, SymptomLog } from '../../types/api';
@@ -15,7 +14,6 @@ interface Parsed extends Heard {
   severity: number | null;
   onset_date: string | null;
   temperature_c: number | null;
-  remedies: { key: string; label: Localised }[];
   engine: string | null;
 }
 
@@ -86,15 +84,9 @@ export const CheckIn: React.FC = () => {
         });
         out.push(res.data);
       }
-      for (const r of parsed.remedies) {
-        // Already on the list is fine: the server answers 409 and nothing is lost
-        await api.post('/remedies', { name: pick(r.label) }).catch((err) => {
-          if (err.response?.status !== 409) throw err;
-        });
-      }
       setSaved(out);
       setParsed(null);
-      ['symptoms-me', 'side-effects-me', 'care-loop-me', 'remedies'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ['symptoms-me', 'side-effects-me', 'care-loop-me'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     } catch (err) {
       setError(apiError(err, t('ft_symptomSaveFailed')));
     } finally {
@@ -168,14 +160,8 @@ export const CheckIn: React.FC = () => {
                 </div>
               </>
             )}
-            {parsed.remedies.length > 0 && (
-              <p className="flex items-center gap-2 text-sm text-slate-800">
-                <Leaf className="h-4 w-4 text-teal-700" />
-                {t('cl_ci_remedy', { remedy: parsed.remedies.map((r) => pick(r.label)).join(', ') })}
-              </p>
-            )}
             <div className="flex flex-wrap gap-3">
-              <Button onClick={save} disabled={busy || (chosen.length === 0 && parsed.remedies.length === 0)}>{t('cl_ci_save')}</Button>
+              <Button onClick={save} disabled={busy || chosen.length === 0}>{t('cl_ci_save')}</Button>
               <Button variant="ghost" onClick={() => setParsed(null)}>{t('cl_ci_again')}</Button>
             </div>
           </Card>

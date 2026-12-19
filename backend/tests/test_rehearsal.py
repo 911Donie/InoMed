@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.care import explain, strip, teachback
+from app.care import explain, instructions, strip
 from app.care.rehearsal import Routine, rehearse
 from tests.conftest import auth_headers
 
@@ -82,7 +82,7 @@ class Item:
 
 
 def test_explanation_check():
-    expected = teachback.expected_from(Item, ["morning"])
+    expected = instructions.expected_from(Item, ["morning"])
     thin = explain.check(expected, "Take one tablet BD for your hypertension")
     assert thin["topics"]["timing"] in ("missing", "wrong") and thin["topics"]["missed_dose"] == "missing"
     assert {"BD", "hypertension"} <= set(thin["hard_words"])
@@ -93,7 +93,7 @@ def test_explanation_check():
 
 
 def test_simulated_patient_speaks_three_languages_without_ai():
-    checked = explain.check(teachback.expected_from(Item, ["morning"]), "Take it every morning for blood pressure")
+    checked = explain.check(instructions.expected_from(Item, ["morning"]), "Take it every morning for blood pressure")
     said = explain.simulated_reply(checked, "Telmisartan", [{"code": "away"}])
     assert "at work" in said["en"] and "two" in said["en"] and "வேலை" in said["ta"] and "काम" in said["hi"]
 
@@ -104,7 +104,7 @@ AMLO = [{"name": "Amlodipine (DEMO)", "dosage": "5 mg"}]
 
 
 def judge(**kw):
-    base = {"name": "Amlong 5", "ingredients": [], "strength": "5 mg", "expiry": None, "medicines": AMLO, "allergies": [], "remedies": [], "today": date(2026, 12, 19)}
+    base = {"name": "Amlong 5", "ingredients": [], "strength": "5 mg", "expiry": None, "medicines": AMLO, "allergies": [], "today": date(2026, 12, 19)}
     return strip.judge(**{**base, **kw})["verdict"]
 
 

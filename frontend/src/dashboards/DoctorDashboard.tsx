@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -16,7 +16,6 @@ import {
   MessageSquare,
   ListChecks,
   Pill,
-  Radar as RadarIcon,
   ShieldAlert,
   UserPlus,
   Users,
@@ -47,7 +46,6 @@ import { CareRequests } from '../features/CareRequests';
 import { PrescriptionPad } from '../features/PrescriptionPad';
 import { ConsumptionReport } from '../features/ConsumptionReport';
 import { CarePulse } from '../features/careloop/CarePulse';
-import { Radar } from '../features/careloop/Radar';
 import { PulseRow } from '../features/careloop/types';
 import { RehearsalReview } from '../features/rehearsal/Rehearsal';
 
@@ -66,7 +64,7 @@ export const DoctorPortal: React.FC = () => {
   const isVerified = user?.doctor_verification_status === 'approved';
   const location = useLocation();
   const navigate = useNavigate();
-  const hidePatientSelector = /^\/doctor\/?$|^\/doctor\/(symptoms|prevention|requests|prescriptions|radar|availability|rehearsal)/.test(location.pathname);
+  const hidePatientSelector = /^\/doctor\/?$|^\/doctor\/(symptoms|prevention|requests|prescriptions|availability|rehearsal)/.test(location.pathname);
   const [search, setSearch] = useState('');
   // Kept for the tab session so a reload doesn't jump back to the first patient
   const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(() => sessionStorage.getItem('medibridge_active_patient'));
@@ -179,8 +177,7 @@ export const DoctorPortal: React.FC = () => {
     { to: '/doctor/symptoms', label: t('symptomAlerts'), icon: <BellRing className="h-4 w-4" /> },
     { to: '/doctor/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" />, badge: timeRequests.length },
     { to: '/doctor/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
-    { to: '/doctor/radar', label: t('cl_nav_radar'), icon: <RadarIcon className="h-4 w-4" />, group: t('cl_grp_community') },
-    { to: '/doctor/prevention', label: t('preventionReview'), icon: <BookOpenCheck className="h-4 w-4" /> },
+    { to: '/doctor/prevention', label: t('preventionReview'), icon: <BookOpenCheck className="h-4 w-4" />, group: t('cl_grp_community') },
     { to: '/doctor/availability', label: t('availability'), icon: <Clock className="h-4 w-4" /> },
   ];
 
@@ -266,7 +263,7 @@ export const DoctorPortal: React.FC = () => {
 
       <Routes>
         <Route index element={<div className="space-y-6">{requestsBanner}<CarePulse selectedId={selectedPatientId} onSelect={setSelectedPatientId} /></div>} />
-        <Route path="radar" element={<Radar canPublish />} />
+        <Route path="*" element={<Navigate to="/doctor" replace />} />
         <Route path="rehearsal" element={<RehearsalReview />} />
         <Route
           path="patient"

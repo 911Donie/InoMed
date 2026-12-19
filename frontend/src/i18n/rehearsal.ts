@@ -106,7 +106,6 @@ export const rehearsalStrings: Dictionary = {
   rh_moon: { en: 'Ramadan dates are expected ones and can shift by a day with the moon.', ta: 'ரமலான் தேதிகள் எதிர்பார்க்கப்படுபவை; பிறையைப் பொறுத்து ஒரு நாள் மாறலாம்.', hi: 'रमज़ान की तारीख़ें अनुमानित हैं; चाँद के अनुसार एक दिन बदल सकती हैं।' },
   rh_notes: { en: 'From {name}’s own record', ta: '{name} இன் பதிவிலிருந்து', hi: '{name} के अपने रिकॉर्ड से' },
   rh_n_slot_often_missed: { en: 'In the last two weeks, {taken} of {expected} {slot} doses were taken.', ta: 'கடந்த இரண்டு வாரங்களில் {slot} வேளைகளில் {expected} இல் {taken} மட்டுமே எடுக்கப்பட்டன.', hi: 'पिछले दो हफ़्तों में {slot} की {expected} में से {taken} खुराकें ली गईं।' },
-  rh_n_misunderstood_before: { en: 'Got this wrong at first in an earlier check: {topic}.', ta: 'முந்தைய சரிபார்ப்பில் முதலில் தவறாகப் புரிந்தது: {topic}.', hi: 'पिछली जाँच में पहली बार ग़लत समझा: {topic}।' },
   rh_n_runs_out_early: { en: '{medicine} runs out on {ends}, {days} days before the next visit on {visit}.', ta: '{medicine} {ends} அன்று தீரும்; அடுத்த சந்திப்பு {visit}, {days} நாட்கள் கழித்து.', hi: '{medicine} {ends} को ख़त्म होगी, {visit} की अगली मुलाक़ात से {days} दिन पहले।' },
   rh_disclaimer: {
     en: 'This is a simulation from what the patient told us, not a prediction. It does not replace clinical judgement.',
@@ -203,13 +202,18 @@ export const rehearsalStrings: Dictionary = {
   ai_my_on: { en: 'This clinic uses {engine}.', ta: 'இந்த மருத்துவமனை {engine} ஐப் பயன்படுத்துகிறது.', hi: 'यह क्लिनिक {engine} का उपयोग करता है।' },
   ai_my_off: { en: 'No AI service is in use right now. Your choice is kept for later.', ta: 'இப்போது எந்த AI சேவையும் பயன்பாட்டில் இல்லை. உங்கள் தேர்வு பின்னர் பயன்படும்.', hi: 'अभी कोई AI सेवा चालू नहीं है। आपकी पसंद आगे के लिए रखी जाएगी।' },
   ai_my_what: {
-    en: 'If you allow it, what you say or type, questions to the assistant and photos of strips may be sent to that company to be understood. When a doctor practises an explanation, your age, daily routine and home remedies are sent too. When a doctor opens your report review, your age, symptoms, conditions, medicines and test values are sent to write its summary. Your name, phone number and record number are removed from text. If you say no, everything still works with the built-in rules.',
-    ta: 'நீங்கள் அனுமதித்தால், நீங்கள் சொல்வது அல்லது தட்டச்சு செய்வது, உதவியாளரிடம் கேட்கும் கேள்விகள், மாத்திரை அட்டைப் படங்கள் ஆகியவை புரிந்துகொள்வதற்காக அந்த நிறுவனத்துக்கு அனுப்பப்படலாம். மருத்துவர் விளக்கிப் பழகும்போது உங்கள் வயது, தினசரி வழக்கம், வீட்டு வைத்தியங்களும் அனுப்பப்படும். மருத்துவர் உங்கள் அறிக்கை மதிப்பாய்வைத் திறக்கும்போது, சுருக்கம் எழுத உங்கள் வயது, அறிகுறிகள், நோய்கள், மருந்துகள், பரிசோதனை மதிப்புகள் அனுப்பப்படும். எழுத்திலிருந்து உங்கள் பெயர், தொலைபேசி எண், பதிவு எண் நீக்கப்படும். வேண்டாம் என்றாலும் உள்ளமைந்த விதிகளுடன் எல்லாம் இயங்கும்.',
-    hi: 'अनुमति देने पर आपकी कही या टाइप की बातें, सहायक से पूछे सवाल और पत्ते की फ़ोटो समझने के लिए उस कंपनी को भेजी जा सकती हैं। डॉक्टर जब समझाने का अभ्यास करते हैं, तब आपकी उम्र, दिनचर्या और घरेलू नुस्खे भी भेजे जाते हैं। डॉक्टर जब आपकी रिपोर्ट समीक्षा खोलते हैं, तब सारांश लिखने के लिए आपकी उम्र, लक्षण, बीमारियाँ, दवाएँ और जाँच के मान भेजे जाते हैं। लिखाई से आपका नाम, फ़ोन नंबर और रिकॉर्ड नंबर हटा दिए जाते हैं। मना करने पर भी सब कुछ ऐप के अपने नियमों से चलता है।',
+    en: 'If you allow it, what you say or type, questions to the assistant and photos of strips may be sent to that company to be understood. When a doctor practises an explanation, your age and daily routine are sent too. When a doctor opens your report review, your age, symptoms, conditions, medicines and test values are sent to write its summary. Your name, phone number and record number are removed from text. If you say no, everything still works with the built-in rules.',
+    ta: 'நீங்கள் அனுமதித்தால், நீங்கள் சொல்வது அல்லது தட்டச்சு செய்வது, உதவியாளரிடம் கேட்கும் கேள்விகள், மாத்திரை அட்டைப் படங்கள் ஆகியவை புரிந்துகொள்வதற்காக அந்த நிறுவனத்துக்கு அனுப்பப்படலாம். மருத்துவர் விளக்கிப் பழகும்போது உங்கள் வயதும் தினசரி வழக்கமும் அனுப்பப்படும். மருத்துவர் உங்கள் அறிக்கை மதிப்பாய்வைத் திறக்கும்போது, சுருக்கம் எழுத உங்கள் வயது, அறிகுறிகள், நோய்கள், மருந்துகள், பரிசோதனை மதிப்புகள் அனுப்பப்படும். எழுத்திலிருந்து உங்கள் பெயர், தொலைபேசி எண், பதிவு எண் நீக்கப்படும். வேண்டாம் என்றாலும் உள்ளமைந்த விதிகளுடன் எல்லாம் இயங்கும்.',
+    hi: 'अनुमति देने पर आपकी कही या टाइप की बातें, सहायक से पूछे सवाल और पत्ते की फ़ोटो समझने के लिए उस कंपनी को भेजी जा सकती हैं। डॉक्टर जब समझाने का अभ्यास करते हैं, तब आपकी उम्र और दिनचर्या भी भेजी जाती हैं। डॉक्टर जब आपकी रिपोर्ट समीक्षा खोलते हैं, तब सारांश लिखने के लिए आपकी उम्र, लक्षण, बीमारियाँ, दवाएँ और जाँच के मान भेजे जाते हैं। लिखाई से आपका नाम, फ़ोन नंबर और रिकॉर्ड नंबर हटा दिए जाते हैं। मना करने पर भी सब कुछ ऐप के अपने नियमों से चलता है।',
   },
   ai_my_allow: { en: 'Allow AI help with my information', ta: 'என் தகவலுடன் AI உதவியை அனுமதிக்கிறேன்', hi: 'मेरी जानकारी के साथ AI मदद की अनुमति है' },
   ai_sent_to: { en: 'What you write here is sent to {engine}, without your name.', ta: 'இங்கே எழுதுவது உங்கள் பெயர் இல்லாமல் {engine} க்கு அனுப்பப்படும்.', hi: 'यहाँ लिखी बात आपके नाम के बिना {engine} को भेजी जाती है।' },
   ai_heard_by: { en: '{engine} helped to understand your words.', ta: 'உங்கள் வார்த்தைகளைப் புரிந்துகொள்ள {engine} உதவியது.', hi: 'आपकी बात समझने में {engine} ने मदद की।' },
+  ai_chat_plain: { en: 'Written by {engine}.', ta: '{engine} எழுதியது.', hi: '{engine} ने लिखा।' },
+  ai_chat_general: { en: 'Written by {engine} from general health knowledge, not from an approved source. Check it with your doctor.', ta: 'அங்கீகரிக்கப்பட்ட ஆதாரத்திலிருந்து அல்ல, பொதுவான சுகாதார அறிவிலிருந்து {engine} எழுதியது. மருத்துவரிடம் உறுதி செய்யுங்கள்.', hi: 'यह {engine} ने सामान्य स्वास्थ्य जानकारी से लिखा है, किसी स्वीकृत स्रोत से नहीं। डॉक्टर से पुष्टि करें।' },
+  ai_chat_ask: { en: 'This is the app’s built-in answer. The clinic’s AI engine answers once you allow it.', ta: 'இது செயலியின் உள்ளமைந்த பதில். நீங்கள் அனுமதித்தால் மருத்துவமனையின் AI பதிலளிக்கும்.', hi: 'यह ऐप का अपना जवाब है। आप अनुमति देंगे तो क्लिनिक का AI जवाब देगा।' },
+  ai_chat_ask_link: { en: 'Choose on the consent page', ta: 'ஒப்புதல் பக்கத்தில் தேர்வு செய்யுங்கள்', hi: 'सहमति पेज पर चुनें' },
+  ai_chat_fallback: { en: 'The AI engine could not answer this, so this is the app’s built-in answer.', ta: 'AI ஆல் இதற்குப் பதிலளிக்க முடியவில்லை; இது செயலியின் உள்ளமைந்த பதில்.', hi: 'AI इसका जवाब नहीं दे सका, इसलिए यह ऐप का अपना जवाब है।' },
   ai_chat_by: { en: 'Written by {engine} from the sources below.', ta: 'கீழே உள்ள ஆதாரங்களிலிருந்து {engine} எழுதியது.', hi: 'नीचे दिए स्रोतों से {engine} ने लिखा।' },
 
   // Admin: the engine
@@ -255,11 +259,11 @@ export const rehearsalStrings: Dictionary = {
   ai_f_rehearsal: { en: 'Simulated patient', ta: 'உருவக நோயாளி', hi: 'बनावटी मरीज़' },
   ai_f_rehearsal_note: { en: 'Answers the doctor who practises an explanation.', ta: 'விளக்கிப் பழகும் மருத்துவருக்குப் பதிலளிக்கும்.', hi: 'समझाने का अभ्यास करते डॉक्टर को जवाब देता है।' },
   ai_f_listening: { en: 'Listening', ta: 'கேட்டுப் புரிதல்', hi: 'सुनना और समझना' },
-  ai_f_listening_note: { en: 'Understands dialect and free speech in say-it-back, check-ins and My day.', ta: 'திருப்பிச் சொல்லுதல், உடல்நிலை, என் நாள் ஆகியவற்றில் வட்டார வழக்கையும் இயல்பான பேச்சையும் புரிந்துகொள்ளும்.', hi: 'दोहराकर बताने, तबीयत और मेरे दिन में बोली और खुली बातचीत समझता है।' },
+  ai_f_listening_note: { en: 'Understands dialect and free speech in check-ins and My day.', ta: 'உடல்நிலை, என் நாள் ஆகியவற்றில் வட்டார வழக்கையும் இயல்பான பேச்சையும் புரிந்துகொள்ளும்.', hi: 'तबीयत और मेरे दिन में बोली और खुली बातचीत समझता है।' },
   ai_f_photo: { en: 'Strip photos', ta: 'மாத்திரை அட்டைப் படங்கள்', hi: 'पत्ते की फ़ोटो' },
   ai_f_photo_note: { en: 'Reads the label. The rules decide whether it matches.', ta: 'லேபிளைப் படிக்கும். பொருந்துகிறதா என்று விதிகள் முடிவு செய்யும்.', hi: 'लेबल पढ़ता है। मेल खाता है या नहीं, यह नियम तय करते हैं।' },
-  ai_f_assistant: { en: 'Health assistant', ta: 'சுகாதார உதவியாளர்', hi: 'स्वास्थ्य सहायक' },
-  ai_f_assistant_note: { en: 'Answers only from approved guides, articles and the app\'s own health notes.', ta: 'அங்கீகரிக்கப்பட்ட வழிகாட்டிகள், கட்டுரைகள், செயலியின் சொந்த சுகாதாரக் குறிப்புகளிலிருந்து மட்டும் பதிலளிக்கும்.', hi: 'सिर्फ़ स्वीकृत गाइड, लेखों और ऐप के अपने स्वास्थ्य नोट्स से जवाब देता है।' },
+  ai_f_assistant: { en: 'Health Chatbot', ta: 'சுகாதார சாட்பாட்', hi: 'स्वास्थ्य चैटबॉट' },
+  ai_f_assistant_note: { en: 'Answers the patient’s questions. Doses, appointments and reports are looked up in the record and not sent.', ta: 'நோயாளியின் கேள்விகளுக்குப் பதிலளிக்கும். மருந்து வேளை, நியமனம், அறிக்கைகள் பதிவிலிருந்து எடுக்கப்படும்; அனுப்பப்படாது.', hi: 'मरीज़ के सवालों के जवाब देता है। खुराक, अपॉइंटमेंट और रिपोर्ट रिकॉर्ड से देखी जाती हैं, भेजी नहीं जातीं।' },
   ai_f_reports: { en: 'Report summary', ta: 'அறிக்கைச் சுருக்கம்', hi: 'रिपोर्ट का सारांश' },
   ai_f_reports_note: { en: 'Writes the summary in AI & Report Review. A summary with a number that is not in the record is dropped.', ta: 'AI & அறிக்கை மதிப்பாய்வில் சுருக்கத்தை எழுதும். பதிவில் இல்லாத எண் இருந்தால் அந்தச் சுருக்கம் நீக்கப்படும்.', hi: 'AI और रिपोर्ट समीक्षा में सारांश लिखता है। रिकॉर्ड में न मिलने वाली संख्या हो तो सारांश हटा दिया जाता है।' },
   ai_limit: { en: 'Most requests per day', ta: 'நாளொன்றுக்கு அதிகபட்சக் கோரிக்கைகள்', hi: 'एक दिन में अधिकतम अनुरोध' },
@@ -276,8 +280,8 @@ export const rehearsalStrings: Dictionary = {
   ai_c_time: { en: 'Average time', ta: 'சராசரி நேரம்', hi: 'औसत समय' },
 
   // Demo guide
-  cl_dg_7: { en: 'Doctor rehearses a prescription', ta: 'மருத்துவர் மருந்துச்சீட்டை ஒத்திகை பார்க்கிறார்', hi: 'डॉक्टर पर्चे की रिहर्सल करते हैं' },
-  cl_dg_7_try: { en: 'Choose Ananya and type Telmisartan, 40 mg. The clinic’s usual “morning” meets Ananya’s real morning.', ta: 'அனன்யாவைத் தேர்ந்து Telmisartan, 40 mg என்று எழுதுங்கள். வழக்கமான “காலை”, அனன்யாவின் உண்மையான காலையைச் சந்திக்கும்.', hi: 'अनन्या को चुनें और Telmisartan, 40 mg लिखें। पर्चे की “सुबह” अनन्या की असली सुबह से मिलेगी।' },
-  cl_dg_8: { en: 'Admin chooses the AI', ta: 'நிர்வாகி AI ஐத் தேர்வு செய்கிறார்', hi: 'एडमिन AI चुनते हैं' },
-  cl_dg_8_try: { en: 'Claude, OpenAI, Gemini or none. Everything before this step works without one.', ta: 'Claude, OpenAI, Gemini அல்லது எதுவுமில்லை. இதற்கு முந்தைய எல்லாம் AI இல்லாமலும் இயங்கும்.', hi: 'Claude, OpenAI, Gemini या कोई नहीं। इससे पहले का सब कुछ बिना AI के भी चलता है।' },
+  cl_dg_4: { en: 'Doctor rehearses a prescription', ta: 'மருத்துவர் மருந்துச்சீட்டை ஒத்திகை பார்க்கிறார்', hi: 'डॉक्टर पर्चे की रिहर्सल करते हैं' },
+  cl_dg_4_try: { en: 'Choose Ananya and type Telmisartan, 40 mg. The clinic’s usual “morning” meets Ananya’s real morning.', ta: 'அனன்யாவைத் தேர்ந்து Telmisartan, 40 mg என்று எழுதுங்கள். வழக்கமான “காலை”, அனன்யாவின் உண்மையான காலையைச் சந்திக்கும்.', hi: 'अनन्या को चुनें और Telmisartan, 40 mg लिखें। पर्चे की “सुबह” अनन्या की असली सुबह से मिलेगी।' },
+  cl_dg_5: { en: 'Admin chooses the AI', ta: 'நிர்வாகி AI ஐத் தேர்வு செய்கிறார்', hi: 'एडमिन AI चुनते हैं' },
+  cl_dg_5_try: { en: 'Claude, OpenAI, Gemini or none. Everything before this step works without one.', ta: 'Claude, OpenAI, Gemini அல்லது எதுவுமில்லை. இதற்கு முந்தைய எல்லாம் AI இல்லாமலும் இயங்கும்.', hi: 'Claude, OpenAI, Gemini या कोई नहीं। इससे पहले का सब कुछ बिना AI के भी चलता है।' },
 };

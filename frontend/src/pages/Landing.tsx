@@ -1,24 +1,21 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, ExternalLink, X } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
 import { LanguageSelect } from '../components/LanguageSelect';
 import { BrandMark } from '../components/ui/Primitives';
 import { HeardText, SpeakBox } from '../features/careloop/voice';
 import { DEMO_DOCTOR, DEMO_PATIENT, useDemoLogin } from '../features/careloop/DemoGuide';
-import { Heard, TopicResult } from '../features/careloop/types';
+import { SideEffectNote } from '../features/careloop/CheckIn';
+import { Heard, SideEffectLink } from '../features/careloop/types';
 import { Localised } from '../types/api';
 
-const SOURCES = {
-  recall: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC539473',
-  disclose: 'https://www.frontiersin.org/articles/10.3389/fmed.2025.1657005/full',
-  teachback: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8508113/',
-};
+const RECALL_SOURCE = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC539473';
 
-type DemoResult = { heard: Heard; topics: { topic: TopicResult['topic']; status: TopicResult['status']; said: Localised | null; teach: Localised | null }[] };
+type DemoResult = Heard & { symptoms: { key: string; label: Localised }[]; severity: number | null; onset_days_ago: number | null; link: SideEffectLink | null };
 
-/** The hero is the product: a real sample prescription that checks whatever the visitor says. */
+/** The hero is the product: the visitor describes a symptom and sees what the app makes of it. */
 const TryIt: React.FC = () => {
   const { t, pick } = useAccessibility();
   const [result, setResult] = useState<DemoResult | null>(null);
@@ -28,15 +25,13 @@ const TryIt: React.FC = () => {
     setBusy(true);
     setFailed(false);
     try {
-      setResult((await api.post('/public/say-it-back', { text })).data);
+      setResult((await api.post('/public/check-in', { text })).data);
     } catch {
       setFailed(true);
     } finally {
       setBusy(false);
     }
   };
-  const shown = result?.topics.filter((x) => x.status !== 'open') ?? [];
-  const open = result?.topics.filter((x) => x.status === 'open') ?? [];
   return (
     <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-2xl sm:p-7">
       <div className="border-b border-dashed border-slate-300 pb-4">
@@ -47,33 +42,28 @@ const TryIt: React.FC = () => {
         <SpeakBox
           id="try-it"
           label={t('cl_l_try')}
-          placeholder={t('cl_say_placeholder')}
-          submitLabel={t('cl_say_check')}
+          placeholder={t('cl_ci_placeholder')}
+          submitLabel={t('cl_ci_check')}
           busy={busy}
-          examples={[t('cl_l_ex1'), t('cl_l_ex2')]}
+          examples={[t('cl_ci_ex1'), t('cl_ci_ex2')]}
           onSubmit={check}
         />
       </div>
       {failed && <p className="mt-3 text-sm text-rose-700">{t('cl_err_generic')}</p>}
       {result && (
-        <div className="mt-5 border-t border-slate-200 pt-4" aria-live="polite">
-          <p className="text-xl leading-relaxed"><HeardText heard={result.heard} /></p>
-          <ul className="mt-3 space-y-2">
-            {shown.map((x) => (
-              <li key={x.topic} className="flex gap-2 text-base">
-                {x.status === 'understood' ? <Check className="mt-1 h-4 w-4 shrink-0 text-teal-600" /> : <X className="mt-1 h-4 w-4 shrink-0 text-rose-600" />}
-                <span>
-                  <strong>{pick(x.said)}</strong>
-                  {x.teach && <span className="block text-slate-700">{pick(x.teach)}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {open.length > 0 && (
-            <p className="mt-3 text-sm text-slate-600">
-              {t('cl_l_would_ask', { topics: open.map((x) => t(`cl_topic_${x.topic}`)).join(', ') })}
-            </p>
-          )}
+        <div className="mt-5 space-y-3 border-t border-slate-200 pt-4" aria-live="polite">
+          <p className="text-xl leading-relaxed"><HeardText heard={result} /></p>
+          <p className="text-base text-slate-700">
+            {result.symptoms.length ? (
+              <>
+                {t('cl_ci_understood')}: <strong className="text-slate-900">{result.symptoms.map((s) => pick(s.label)).join(', ')}</strong>
+                {result.severity != null && `, ${result.severity}/10`}
+              </>
+            ) : (
+              t('cl_l_none')
+            )}
+          </p>
+          {result.link && <SideEffectNote link={result.link} />}
         </div>
       )}
     </div>
@@ -121,23 +111,16 @@ export const Landing: React.FC = () => {
       </div>
 
       <main className="mx-auto max-w-6xl px-5">
-        <section className="grid gap-10 py-16 md:grid-cols-2">
-          <div>
-            <p className="text-5xl font-bold text-slate-900">40–80%</p>
-            <p className="mt-2 max-w-prose text-lg text-slate-800">{t('cl_l_fact_recall')}</p>
-            <Cite href={SOURCES.recall}>Kessels, J R Soc Med 2003</Cite>
-          </div>
-          <div>
-            <p className="text-5xl font-bold text-slate-900">23–37%</p>
-            <p className="mt-2 max-w-prose text-lg text-slate-800">{t('cl_l_fact_disclose')}</p>
-            <Cite href={SOURCES.disclose}>Frontiers in Medicine 2025</Cite>
-          </div>
+        <section className="py-16">
+          <p className="text-5xl font-bold text-slate-900">40–80%</p>
+          <p className="mt-2 max-w-prose text-lg text-slate-800">{t('cl_l_fact_recall')}</p>
+          <Cite href={RECALL_SOURCE}>Kessels, J R Soc Med 2003</Cite>
         </section>
 
         <section className="border-t border-slate-200 py-16">
           <h2 className="max-w-2xl text-3xl font-bold text-slate-900">{t('cl_l_loop_title')}</h2>
           <ol className="mt-8 divide-y divide-slate-200">
-            {(['understand', 'safe', 'notice', 'act', 'community'] as const).map((s) => (
+            {(['day', 'strip', 'notice', 'act', 'community'] as const).map((s) => (
               <li key={s} className="grid gap-2 py-6 md:grid-cols-3 md:gap-8">
                 <h3 className="text-xl font-bold text-sky-700">{t(`cl_l_${s}`)}</h3>
                 <p className="max-w-prose text-lg text-slate-800 md:col-span-2">{t(`cl_l_${s}_body`)}</p>
@@ -151,7 +134,6 @@ export const Landing: React.FC = () => {
           <ul className="mt-5 max-w-prose list-disc space-y-2 pl-5 text-lg text-slate-800">
             {[1, 2, 3, 4].map((n) => <li key={n}>{t(`cl_l_limit_${n}`)}</li>)}
           </ul>
-          <p className="mt-4"><Cite href={SOURCES.teachback}>{t('cl_l_evidence')}</Cite></p>
         </section>
       </main>
     </div>

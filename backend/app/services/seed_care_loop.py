@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.care.rehearsal import Routine
 from app.models.ai_engine import PatientAIChoice
-from app.models.care_loop import CommunityDailyCount, PatientRoutine, RemedyLog, TeachBackSession
+from app.models.care_loop import CommunityDailyCount, PatientRoutine
 from app.models.clinical import Allergy, Diagnosis, Medication, Prescription, PrescriptionItem, VitalMeasurement
 from app.models.enums import ConsentStatus, PrescriptionStatus, RelationshipStatus, UserRole
 from app.models.features import MedicationDoseLog, SymptomLog
@@ -51,23 +51,12 @@ def _seed_counts(db: Session, today: date) -> None:
                 db.add(CommunityDailyCount(day=today - timedelta(days=back), district=district, syndrome=syndrome, count=count, is_demo=True))
 
 
-def _done(first: str | None = None, *, again: bool = True) -> dict:
-    """A settled topic: right at once, or wrong first and then right (again) or still wrong."""
-    if first is None:
-        return {"status": "understood", "attempts": 1, "first_said": None, "via": "voice"}
-    return {"status": "retaught" if again else "needs_help", "attempts": 2, "first_said": first, "via": "question"}
-
-
 PANEL = [
     {
         "email": "lakshmi.demo", "name": "DEMO Lakshmi Perumal", "mrn": "003", "born": date(1968, 3, 4), "sex": "female", "blood": "A+", "lang": "ta", "district": "Coimbatore",
         "diagnosis": ("E11", "Type 2 Diabetes (DEMO)"),
         "medicine": {"medication_name": "Glimepiride (DEMO)", "dosage": "2 mg", "frequency": "Once daily", "food_timing": "before_food", "timing_slots": ["morning"], "purpose": "Lowers blood sugar.", "side_effects": "Low sugar: shakiness, sweating, dizziness.", "precautions": "Do not skip meals."},
         "started": 24, "taken_days": [0, 1, 3],
-        "said": "காலையில் சாப்பிட்ட பிறகு ஒரு மாத்திரை, சரியானதும் நிறுத்திடுவேன்",
-        "results": {"purpose": _done(), "timing": _done(), "food": _done("after_food"), "duration": _done(), "missed_dose": _done(), "stopping": _done("stop", again=False)},
-        "score": (67, 83, True),
-        "remedy": ("பாகற்காய் சாறு", "bitter_gourd", "Every morning, one glass"),
         "bp": (128, 82), "symptom": ("தலைச்சுற்றல்", 5, "attention", 1),
     },
     {
@@ -75,10 +64,6 @@ PANEL = [
         "diagnosis": ("I48", "Atrial Fibrillation (DEMO)"),
         "medicine": {"medication_name": "Warfarin (DEMO)", "dosage": "3 mg", "frequency": "Once daily", "food_timing": "any", "timing_slots": ["evening"], "purpose": "Prevents blood clots.", "side_effects": "Unusual bleeding or bruising.", "precautions": "Keep INR appointments. Ask before any new medicine or supplement."},
         "started": 60, "taken_days": list(range(14)),
-        "said": "One tablet every evening. If I miss one I take it the next day, never two.",
-        "results": {"purpose": _done(), "timing": _done(), "duration": _done(), "missed_dose": _done(), "stopping": _done()},
-        "score": (100, 100, False),
-        "remedy": ("Turmeric curcumin capsules", "turmeric", "Two capsules a day for knee pain"),
         "bp": (132, 80), "symptom": None,
     },
     {
@@ -86,7 +71,6 @@ PANEL = [
         "diagnosis": ("D50", "Iron Deficiency Anaemia (DEMO)"),
         "medicine": {"medication_name": "Ferrous Ascorbate (DEMO)", "dosage": "100 mg", "frequency": "Once daily", "food_timing": "after_food", "timing_slots": ["night"], "purpose": "Restores iron.", "side_effects": "Dark stools, constipation, nausea.", "precautions": "Do not take together with tea or milk."},
         "started": 20, "taken_days": [5, 6, 7, 8, 9],
-        "said": None, "results": None, "score": None, "remedy": None,
         "bp": (108, 70), "symptom": None,
     },
     {
@@ -94,10 +78,7 @@ PANEL = [
         "diagnosis": ("I10", "Essential Hypertension (DEMO)"),
         "medicine": {"medication_name": "Telmisartan (DEMO)", "dosage": "40 mg", "frequency": "Once daily", "food_timing": "any", "timing_slots": ["morning"], "purpose": "Lowers blood pressure.", "side_effects": "Dizziness in the first days.", "precautions": "Avoid potassium supplements unless prescribed."},
         "started": 75, "taken_days": list(range(14)),
-        "said": "Every morning for three months, I ask you before stopping.",
-        "results": {"purpose": _done(), "timing": _done(), "duration": _done(), "missed_dose": _done("double"), "stopping": _done()},
-        "score": (80, 100, True),
-        "remedy": None, "bp": (126, 80), "symptom": None,
+        "bp": (126, 80), "symptom": None,
     },
 ]
 
@@ -186,16 +167,6 @@ def seed_care_loop_data(db: Session) -> None:
         for back in p["taken_days"]:
             for slot in med["timing_slots"]:
                 db.add(MedicationDoseLog(patient_id=patient.id, prescription_item_id=item.id, dose_date=today - timedelta(days=back), slot=slot, status="taken"))
-        if p["results"]:
-            first, final, attention = p["score"]
-            db.add(TeachBackSession(
-                patient_id=patient.id, prescription_item_id=item.id, status="completed", said_text=p["said"], results=p["results"],
-                first_try_percent=first, final_percent=final, needs_attention=attention, is_demo=True,
-                created_at=now - timedelta(days=2), completed_at=now - timedelta(days=2),
-            ))
-        if p["remedy"]:
-            name, key, how = p["remedy"]
-            db.add(RemedyLog(patient_id=patient.id, name=name, remedy_key=key, how_taken=how, is_demo=True, created_at=now - timedelta(days=2)))
         if p["symptom"]:
             text, severity, level, back = p["symptom"]
             db.add(SymptomLog(

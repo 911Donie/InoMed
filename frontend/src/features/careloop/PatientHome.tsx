@@ -13,30 +13,21 @@ import { MyCareLoop } from './types';
 export const PatientHome: React.FC<{ firstName: string }> = ({ firstName }) => {
   const { t, pick, language } = useAccessibility();
   const { data: loop } = useQuery<MyCareLoop>({ queryKey: ['care-loop-me'], queryFn: async () => (await api.get('/care-loop/me')).data });
-  const { data: doses } = useQuery<MedicationSchedule>({ queryKey: ['med-schedule'], queryFn: async () => (await api.get('/medications/schedule')).data });
+  const { data: doses, isLoading: dosesLoading } = useQuery<MedicationSchedule>({ queryKey: ['med-schedule'], queryFn: async () => (await api.get('/medications/schedule')).data });
 
-  if (!loop) return <p className="text-sm text-slate-600">{t('ly_loading')}</p>;
+  if (!loop || dosesLoading) return <p className="text-sm text-slate-600">{t('ly_loading')}</p>;
 
-  const due = loop.understanding.filter((u) => u.state !== 'done');
-  const clash = loop.remedies.find((r) => r.severity === 'avoid' || r.severity === 'stop');
   const link = loop.side_effects.find((l) => l.status === 'open');
   const dosesLeft = doses ? doses.doses_total - doses.doses_taken : 0;
 
-  const now = clash
-    ? { to: '/patient/remedies', title: t('cl_home_clash', { remedy: pick(clash.known_as) || clash.name }), body: pick(clash.flags[0]?.patient_message), cta: t('cl_home_clash_cta') }
-    : due.length
-      ? { to: '/patient/say-it-back', title: t(due[0].state === 'requested' ? 'cl_home_requested' : 'cl_home_due', { medicine: due[0].medicine }), body: t('cl_home_due_body'), cta: t('cl_sib_start') }
-      : dosesLeft > 0
-        ? { to: '/patient/medicines', title: t('cl_home_doses', { n: dosesLeft }), body: null, cta: t('cl_home_doses_cta') }
-        : { to: '/patient/symptoms', title: t('cl_home_checkin'), body: t('cl_home_checkin_body'), cta: t('cl_home_checkin_cta') };
+  const now = dosesLeft > 0
+    ? { to: '/patient/medicines', title: t('cl_home_doses', { n: dosesLeft }), body: null, cta: t('cl_home_doses_cta') }
+    : { to: '/patient/symptoms', title: t(doses?.doses_total ? 'cl_home_checkin' : 'cl_ci_title'), body: t('cl_home_checkin_body'), cta: t('cl_home_checkin_cta') };
 
   const date = (iso: string) => new Date(iso).toLocaleDateString(dateLocale(language), { day: 'numeric', month: 'short' });
-  const understood = loop.understanding.length - due.length;
-  const unclear = loop.understanding.find((u) => u.last?.needs_attention);
   const steps = [
-    { to: '/patient/say-it-back', name: t('cl_step_understand'), state: unclear ? t('cl_step_understand_unclear', { medicine: unclear.medicine }) : loop.understanding.length ? t('cl_step_understand_state', { done: understood, total: loop.understanding.length }) : t('cl_step_none'), ok: due.length === 0 && !unclear },
-    { to: '/patient/remedies', name: t('cl_step_safe'), state: clash ? t('cl_step_safe_clash') : loop.remedies.length ? t('cl_step_safe_ok', { n: loop.remedies.length }) : t('cl_step_safe_empty'), ok: !clash && loop.remedies.length > 0 },
-    { to: '/patient/symptoms', name: t('cl_step_notice'), state: loop.last_check_in ? t('cl_step_notice_state', { date: date(loop.last_check_in.at) }) : t('cl_step_notice_empty'), ok: !!loop.last_check_in },
+    { to: '/patient/medicines', name: t('myMedicines'), state: doses?.doses_total ? t('cl_step_doses_state', { done: doses.doses_taken, total: doses.doses_total }) : t('cl_step_none'), ok: dosesLeft <= 0 },
+    { to: '/patient/symptoms', name: t('cl_nav_checkin'), state: loop.last_check_in ? t('cl_step_notice_state', { date: date(loop.last_check_in.at) }) : t('cl_step_notice_empty'), ok: !!loop.last_check_in },
     { to: '/patient/symptoms', name: t('cl_step_act'), state: loop.waiting_for_reply ? t('cl_step_act_waiting', { n: loop.waiting_for_reply }) : t('cl_step_act_ok'), ok: !loop.waiting_for_reply },
   ];
 
@@ -51,7 +42,7 @@ export const PatientHome: React.FC<{ firstName: string }> = ({ firstName }) => {
         </Link>
       </section>
 
-      <section aria-label={t('cl_grp_between')} className="card-surface grid divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+      <section aria-label={t('cl_grp_between')} className="card-surface grid divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {steps.map((s) => (
           <Link key={s.name} to={s.to} className="group p-5 hover:bg-sky-50">
             <p className="flex items-center gap-2 font-semibold text-slate-900">

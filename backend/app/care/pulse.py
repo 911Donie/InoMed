@@ -5,8 +5,8 @@ they have not been clinically validated, and the interface says so.
 """
 
 POINTS = {
-    "open_emergency": 60, "open_urgent": 45, "open_attention": 20, "possible_side_effect": 20, "not_understood": 25, "critical_retaught": 10,
-    "remedy_avoid": 25, "remedy_caution": 10, "adherence_low": 20, "adherence_partial": 10, "bp_very_high": 60, "bp_high": 10, "silent": 15,
+    "open_emergency": 60, "open_urgent": 45, "open_attention": 20, "possible_side_effect": 20,
+    "adherence_low": 20, "adherence_partial": 10, "bp_very_high": 60, "bp_high": 10, "silent": 15,
 }
 
 

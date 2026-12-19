@@ -5,7 +5,7 @@ on, lets the simulated patient answer freely instead of from these sentences.
 """
 import re
 
-from app.care import teachback
+from app.care import instructions
 from app.care.language import _BETTER, _FORGET, _STOP, clean, compile_any, hear_instructions
 
 LANGS = ("en", "ta", "hi")
@@ -52,7 +52,7 @@ def check(expected: dict, said: str) -> dict:
     """Each topic of the prescription: covered | missing | wrong, plus words a patient may not know."""
     text = clean(said)
     heard = hear_instructions(text)
-    compared = teachback.compare(expected, heard)
+    compared = instructions.compare(expected, heard)
     covers = {
         "timing": bool(heard["slots"]),
         "food": bool(heard["food"]),
@@ -78,12 +78,12 @@ def simulated_reply(checked: dict, drug: str, findings: list[dict]) -> dict:
     for lang in LANGS:
         parts = []
         if heard["slots"]:
-            parts.append(", ".join(teachback.SLOT_TEXT[s][lang] for s in teachback.SLOT_TEXT if s in heard["slots"]))
+            parts.append(", ".join(instructions.SLOT_TEXT[s][lang] for s in instructions.SLOT_TEXT if s in heard["slots"]))
         if heard["food"]:
-            food = teachback.FOOD_TEXT[heard["food"][0]][lang]
+            food = instructions.FOOD_TEXT[heard["food"][0]][lang]
             parts.append(food[0].lower() + food[1:])
         if heard["duration_days"]:
-            parts.append(teachback._days(heard["duration_days"])[lang])
+            parts.append(instructions._days(heard["duration_days"])[lang])
         if not parts:
             out[lang] = _SAY["nothing"][lang]
             continue

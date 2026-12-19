@@ -1,18 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ShieldCheck } from 'lucide-react';
+import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { useAccessibility } from '../../contexts/AccessibilityContext';
 import { api } from '../../services/api';
 import { Badge, Input } from '../../components/ui/Primitives';
-import { FlagSource, SEVERITY_TONE } from './Remedies';
 import { SafetyFlag, Severity, SideEffectLink } from './types';
 
 interface Result {
   flags: SafetyFlag[];
   severity: Severity | null;
-  checked: { medicines: number; allergies: number; remedies: number };
+  checked: { medicines: number; allergies: number };
   possible_side_effects: SideEffectLink[];
 }
+
+const SEVERITY_TONE: Record<Severity, 'red' | 'amber' | 'neutral'> = { stop: 'red', avoid: 'red', caution: 'amber', info: 'neutral' };
+
+const FlagSource: React.FC<{ flag: SafetyFlag }> = ({ flag }) => {
+  const { t } = useAccessibility();
+  return (
+    <p className="mt-1.5 text-xs text-slate-700">
+      {t(`cl_ev_${flag.evidence}`)}.{' '}
+      {flag.source.url ? (
+        <a href={flag.source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">
+          {flag.source.title} <ExternalLink className="h-3 w-3" />
+        </a>
+      ) : (
+        flag.source.title
+      )}
+    </p>
+  );
+};
 
 /** Runs while the doctor types a prescription. An allergy conflict asks for a reason, which the audit log keeps. */
 export const SafetyCheck: React.FC<{
@@ -55,7 +72,7 @@ export const SafetyCheck: React.FC<{
       {data.flags.length === 0 && (
         <p className="flex items-start gap-2 text-sm text-slate-700">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
-          {t('cl_sc_clear', { medicines: data.checked.medicines, allergies: data.checked.allergies, remedies: data.checked.remedies })}
+          {t('cl_sc_clear', { medicines: data.checked.medicines, allergies: data.checked.allergies })}
         </p>
       )}
       {data.severity === 'stop' && (

@@ -11,11 +11,11 @@ from app.ai import service, tasks
 from app.ai.providers import Photo
 from app.api.care_loop import _alert_care_team, _audit, _medicines, _now, _today
 from app.api.features import SLOTS, _aware, _notify, _own_patient, derive_slots
-from app.care import explain, rehearsal, strip, teachback
-from app.care.remedies import REMEDIES, display_drug
+from app.care import explain, instructions, rehearsal, strip
+from app.care.interactions import display_drug
 from app.care.rehearsal import Routine
 from app.database.session import get_db
-from app.models.care_loop import PatientRoutine, RemedyLog, TeachBackSession
+from app.models.care_loop import PatientRoutine
 from app.models.clinical import Allergy, Appointment
 from app.models.enums import AppointmentStatus, UserRole
 from app.models.features import MedicationDoseLog
@@ -163,11 +163,11 @@ def request_routine(
 def _notes(db: Session, patient: Patient, drafts: list[dict]) -> list[dict]:
     """What this patient's own record says about plans like this one."""
     notes: list[dict] = []
-    slots = {s for d in drafts for s in d["slots"] if not teachback.is_as_needed(d["frequency"])}
+    slots = {s for d in drafts for s in d["slots"] if not instructions.is_as_needed(d["frequency"])}
     since, taken, expected = _today() - timedelta(days=14), defaultdict(int), defaultdict(int)
     for m in _medicines(db, patient):
         first = max(since, m["rx"].created_at.date())
-        if teachback.is_as_needed(m["item"].frequency):
+        if instructions.is_as_needed(m["item"].frequency):
             continue
         for slot in derive_slots(m["item"].frequency, m["item"].timing_slots):
             expected[slot] += max(0, (_today() - first).days)
@@ -179,14 +179,6 @@ def _notes(db: Session, patient: Patient, drafts: list[dict]) -> list[dict]:
         if slot in slots and expected[slot] >= 5 and taken[slot] / expected[slot] < 0.6:
             notes.append({"code": "slot_often_missed", "params": {"slot": slot, "taken": taken[slot], "expected": expected[slot]}})
 
-    wrong: dict[str, int] = defaultdict(int)
-    for (results,) in db.query(TeachBackSession.results).filter(TeachBackSession.patient_id == patient.id, TeachBackSession.status == "completed"):
-        for topic, r in (results or {}).items():
-            wrong[topic] += r["status"] != "understood"
-    for topic in ("missed_dose", "stopping", "food", "timing"):
-        if wrong[topic]:
-            notes.append({"code": "misunderstood_before", "params": {"topic": topic}})
-
     visit = (
         db.query(Appointment.scheduled_start)
         .filter(Appointment.patient_id == patient.id, Appointment.scheduled_start > _now(), Appointment.status.in_([AppointmentStatus.SCHEDULED.value, AppointmentStatus.RESCHEDULED.value]))
@@ -197,7 +189,7 @@ def _notes(db: Session, patient: Patient, drafts: list[dict]) -> list[dict]:
         for d in drafts:
             ends = _today() + timedelta(days=d["duration_days"])
             gap = (visit[0].date() - ends).days
-            if gap > 0 and not teachback.is_as_needed(d["frequency"]):
+            if gap > 0 and not instructions.is_as_needed(d["frequency"]):
                 notes.append({"code": "runs_out_early", "params": {"medicine": display_drug(d["medication_name"]), "days": gap, "ends": ends.isoformat(), "visit": visit[0].date().isoformat()}})
     return notes
 
@@ -230,7 +222,7 @@ def practise_explanation(
     patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=False)
     item, drug = payload.item, display_drug(payload.item.medication_name)
     slots = derive_slots(item.frequency, item.timing_slots)
-    checked = explain.check(teachback.expected_from(item, slots), payload.said)
+    checked = explain.check(instructions.expected_from(item, slots), payload.said)
 
     r = _routine(db, patient)
     findings = []
@@ -244,14 +236,12 @@ def practise_explanation(
         "language": lang, "reply": reply[lang], "reply_in_english": reply["en"], "advice": None, "engine": None,
     }
 
-    wrong_before = [n["params"]["topic"] for n in _notes(db, patient, []) if n["code"] == "misunderstood_before"]
-    remedies = [REMEDIES[k]["label"]["en"] for (k,) in db.query(RemedyLog.remedy_key).filter(RemedyLog.patient_id == patient.id, RemedyLog.status == "active", RemedyLog.remedy_key.is_not(None))]
     got = service.ask(
         db, feature="rehearsal", user=user, patient=patient, answer_type=tasks.SimulatedPatient, text=f"<doctor_words>{payload.said}</doctor_words>",
         system=tasks.simulated_patient_prompt(
             language=lang, age=(_today() - patient.date_of_birth).days // 365 if patient.date_of_birth else None,
-            routine=r.model_dump(exclude_none=True) if r else {}, instruction=teachback.instruction_sentence(item, slots)["en"],
-            wrong_before=wrong_before, problems=sorted({f["code"] for f in findings}), remedies=remedies,
+            routine=r.model_dump(exclude_none=True) if r else {}, instruction=instructions.instruction_sentence(item, slots),
+            problems=sorted({f["code"] for f in findings}),
         ),
     )
     db.commit()
@@ -328,9 +318,8 @@ def check_strip(payload: StripCheck, user: User = Depends(patient_only), db: Ses
     patient = _own_patient(db, user)
     medicines = [{"name": m["name"], "dosage": m["item"].dosage} for m in _medicines(db, patient)]
     allergies = [a for (a,) in db.query(Allergy.allergen).filter(Allergy.patient_id == patient.id, Allergy.is_active.is_(True))]
-    remedies = [k for (k,) in db.query(RemedyLog.remedy_key).filter(RemedyLog.patient_id == patient.id, RemedyLog.status == "active", RemedyLog.remedy_key.is_not(None))]
     expiry = (payload.expiry_month, payload.expiry_year) if payload.expiry_month and payload.expiry_year else None
     return strip.judge(
         name=payload.name, ingredients=payload.ingredients, strength=payload.strength or payload.name, expiry=expiry,
-        medicines=medicines, allergies=allergies, remedies=remedies, today=_today(),
+        medicines=medicines, allergies=allergies, today=_today(),
     )

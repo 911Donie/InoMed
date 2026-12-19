@@ -9,7 +9,7 @@ from app.models.user import utcnow
 
 
 class TeachBackSession(Base):
-    """One say-it-back check of one prescription line. Stores the patient's words as text; audio is never received."""
+    """No longer used: say-it-back was removed. The table stays so that answers patients already gave are not deleted."""
 
     __tablename__ = "teach_back_sessions"
 
@@ -29,7 +29,7 @@ class TeachBackSession(Base):
 
 
 class RemedyLog(Base):
-    """A home remedy or supplement the patient told us about. Flags are computed live, so they follow new prescriptions."""
+    """No longer used: the home remedies list was removed. The table stays so that what patients saved is not deleted."""
 
     __tablename__ = "remedy_logs"
 

@@ -8,7 +8,7 @@ Naranjo scale: https://ncbi.nlm.nih.gov/books/NBK548069/bin/Naranjoassessment.pd
 from datetime import timedelta
 
 from app.care.language import SYMPTOMS, find_symptoms
-from app.care.remedies import display_drug
+from app.care.interactions import display_drug
 
 # (key, yes, no, unknown)
 NARANJO = [
