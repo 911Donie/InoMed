@@ -15,6 +15,7 @@ interface ChatMsg {
   followUps?: string[];
   fromRecord?: boolean;
   disclaimer?: string;
+  engine?: string | null;
 }
 
 const STORAGE_KEY = 'medibridge_chat_history';
@@ -145,6 +146,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
           followUps: res.data.follow_up_suggestions,
           fromRecord: ['conversation', 'record_lookup'].includes(res.data.provider) && !['greeting', 'thanks', 'bye', 'help'].includes(res.data.intent),
           disclaimer: res.data.disclaimer,
+          engine: res.data.engine,
         },
       ]);
     } catch (err) {
@@ -223,6 +225,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
                     ))}
                   </div>
                 )}
+                {m.engine && <p className="text-xs text-slate-600">{t('ai_chat_by', { engine: m.engine })}</p>}
                 {i === messages.length - 1 && !busy && m.followUps && m.followUps.length > 0 && (
                   <div className="pt-1">
                     <p className="mb-1 text-[11px] text-slate-500">{t('ch_try')}</p>

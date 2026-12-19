@@ -703,6 +703,5 @@ def update_me(payload: UpdateProfileRequest, user: User = Depends(get_current_us
 
     db.commit()
     db.refresh(user)
-    _save_dev_credential(email, payload.password)
     return _build_user_profile(db, user)
 

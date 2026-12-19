@@ -6,6 +6,8 @@ import { hospitalStrings } from './hospital';
 import { layoutStrings } from './layout';
 import { featuresStrings } from './features';
 import { patientStrings } from './patient';
+import { careLoopStrings } from './careloop';
+import { rehearsalStrings } from './rehearsal';
 import { careStrings } from './care';
 import { scheduleStrings } from './schedule';
 
@@ -19,6 +21,8 @@ export const SCREEN_STRINGS: Dictionary = {
   ...hospitalStrings,
   ...adminStrings,
   ...featuresStrings,
+  ...careLoopStrings,
+  ...rehearsalStrings,
   ...careStrings,
   ...scheduleStrings,
 };

@@ -11,9 +11,12 @@ import {
   ClipboardList,
   Clock,
   FilePlus,
+  CalendarCheck,
   LineChart as LineChartIcon,
   MessageSquare,
+  ListChecks,
   Pill,
+  Radar as RadarIcon,
   ShieldAlert,
   UserPlus,
   Users,
@@ -43,6 +46,10 @@ import { drName } from '../features/common';
 import { CareRequests } from '../features/CareRequests';
 import { PrescriptionPad } from '../features/PrescriptionPad';
 import { ConsumptionReport } from '../features/ConsumptionReport';
+import { CarePulse } from '../features/careloop/CarePulse';
+import { Radar } from '../features/careloop/Radar';
+import { PulseRow } from '../features/careloop/types';
+import { RehearsalReview } from '../features/rehearsal/Rehearsal';
 
 export const DoctorPortal: React.FC = () => {
   const { user } = useAuth();
@@ -59,7 +66,7 @@ export const DoctorPortal: React.FC = () => {
   const isVerified = user?.doctor_verification_status === 'approved';
   const location = useLocation();
   const navigate = useNavigate();
-  const hidePatientSelector = /^\/doctor\/(symptoms|prevention|requests|prescriptions|availability)/.test(location.pathname);
+  const hidePatientSelector = /^\/doctor\/?$|^\/doctor\/(symptoms|prevention|requests|prescriptions|radar|availability|rehearsal)/.test(location.pathname);
   const [search, setSearch] = useState('');
   // Kept for the tab session so a reload doesn't jump back to the first patient
   const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(() => sessionStorage.getItem('medibridge_active_patient'));
@@ -76,7 +83,16 @@ export const DoctorPortal: React.FC = () => {
     queryFn: async () => (await api.get('/doctors/me/patients', { params: search ? { search } : {} })).data,
   });
 
-  const activePatientId = (selectedPatientId && patients.some((p) => p.id === selectedPatientId) ? selectedPatientId : null) || patients[0]?.id || null;
+  const { data: pulse, isPending: pulseLoading } = useQuery<PulseRow[]>({
+    queryKey: ['care-pulse'],
+    enabled: isVerified,
+    queryFn: async () => (await api.get('/doctors/me/care-pulse')).data,
+  });
+
+  // Until the doctor picks someone, every screen opens on the patient who needs them most. Nobody is active until that
+  // list is known, so the patient never changes under the doctor's hands.
+  const picked = selectedPatientId && patients.some((p) => p.id === selectedPatientId) ? selectedPatientId : null;
+  const activePatientId = picked || (pulseLoading ? null : (!search && pulse?.[0]?.patient_id) || patients[0]?.id || null);
 
   const { data: ehr } = useQuery<PatientEHR>({
     queryKey: ['doctor-patient-ehr', activePatientId],
@@ -152,16 +168,19 @@ export const DoctorPortal: React.FC = () => {
   const [msgBody, setMsgBody] = useState('');
 
   const navItems: NavItem[] = [
-    { to: '/doctor', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
+    { to: '/doctor', label: t('cl_nav_pulse'), icon: <ListChecks className="h-4 w-4" />, end: true },
+    { to: '/doctor/patient', label: t('cl_nav_patient'), icon: <Activity className="h-4 w-4" />, group: t('cl_grp_patients') },
     { to: '/doctor/ehr', label: t('clinicalWorkspace'), icon: <ClipboardList className="h-4 w-4" /> },
     { to: '/doctor/requests', label: t('nav_requests'), icon: <UserPlus className="h-4 w-4" />, badge: pendingRequests.length },
     { to: '/doctor/prescriptions', label: t('nav_rx_pad'), icon: <Pill className="h-4 w-4" /> },
+    { to: '/doctor/rehearsal', label: t('rh_nav_review'), icon: <CalendarCheck className="h-4 w-4" /> },
     { to: '/doctor/consumption', label: t('nav_consumption'), icon: <LineChartIcon className="h-4 w-4" /> },
     { to: '/doctor/ai-review', label: t('dr_nav_ai_review'), icon: <Bot className="h-4 w-4" /> },
     { to: '/doctor/symptoms', label: t('symptomAlerts'), icon: <BellRing className="h-4 w-4" /> },
     { to: '/doctor/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" />, badge: timeRequests.length },
-    { to: '/doctor/prevention', label: t('preventionReview'), icon: <BookOpenCheck className="h-4 w-4" /> },
     { to: '/doctor/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
+    { to: '/doctor/radar', label: t('cl_nav_radar'), icon: <RadarIcon className="h-4 w-4" />, group: t('cl_grp_community') },
+    { to: '/doctor/prevention', label: t('preventionReview'), icon: <BookOpenCheck className="h-4 w-4" /> },
     { to: '/doctor/availability', label: t('availability'), icon: <Clock className="h-4 w-4" /> },
   ];
 
@@ -190,6 +209,17 @@ export const DoctorPortal: React.FC = () => {
     diastolic: v.diastolic_bp,
     glucose: v.blood_glucose_mg_dl,
   }));
+
+  const requestsBanner = pendingRequests.length > 0 && (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <span className="flex items-center gap-2 font-medium">
+        <UserPlus className="h-4 w-4" /> {t('dq_review_now', { n: pendingRequests.length })}
+      </span>
+      <Link to="/doctor/requests" className="rounded-md bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800">
+        {t('dq_review')}
+      </Link>
+    </div>
+  );
 
   const patientSelector = (
     <Card className="mb-5">
@@ -235,20 +265,14 @@ export const DoctorPortal: React.FC = () => {
       {!hidePatientSelector && patientSelector}
 
       <Routes>
+        <Route index element={<div className="space-y-6">{requestsBanner}<CarePulse selectedId={selectedPatientId} onSelect={setSelectedPatientId} /></div>} />
+        <Route path="radar" element={<Radar canPublish />} />
+        <Route path="rehearsal" element={<RehearsalReview />} />
         <Route
-          index
+          path="patient"
           element={
             <div className="space-y-6">
-              {pendingRequests.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  <span className="flex items-center gap-2 font-medium">
-                    <UserPlus className="h-4 w-4" /> {t('dq_review_now', { n: pendingRequests.length })}
-                  </span>
-                  <Link to="/doctor/requests" className="rounded-md bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800">
-                    {t('dq_review')}
-                  </Link>
-                </div>
-              )}
+              {requestsBanner}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
                 <StatCard label={t('dr_stat_patients')} value={patients.length} icon={<Users className="h-5 w-5" />} />
                 <StatCard label={t('dq_stat_pending')} value={pendingRequests.length} icon={<UserPlus className="h-5 w-5" />} />
@@ -306,7 +330,7 @@ export const DoctorPortal: React.FC = () => {
                             <Tooltip />
                             <Legend />
                             <Line type="monotone" dataKey="systolic" name={t('dr_systolic_bp')} stroke="#285569" strokeWidth={2} />
-                            <Line type="monotone" dataKey="glucose" name={t('dr_glucose')} stroke="#ad8235" strokeWidth={2} />
+                            <Line type="monotone" dataKey="glucose" name={t('dr_glucose')} stroke="#ad8235" strokeWidth={2} strokeDasharray="6 3" />
                           </LineChart>
                         </ResponsiveContainer>
                       </div>

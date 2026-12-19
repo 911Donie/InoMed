@@ -758,6 +758,7 @@ def knowledge_reply(db: Session, question: str, language: str, patient: Patient 
         topic = cond  # the lab's personal note stays: it says why the condition is being discussed
     complaint = kb.is_complaint(q) and not via_history
     reply, shown = kb.answer(topic, q, language, complaint=complaint)
+    general_text = reply
     if note:
         reply = f"{note}\n\n{reply}"
 
@@ -789,55 +790,6 @@ def knowledge_reply(db: Session, question: str, language: str, patient: Patient 
         "sources": [{"title": f"{topic['name']} — patient education", "citation": "WHO / NHS / MedlinePlus / ICMR patient information"}],
         "suggested_actions": actions,
         "follow_up_suggestions": suggestions[:4],
+        "personal_note": note,
+        "general_text": general_text,
     }
-
-
-def patient_context_text(db: Session, patient: Patient | None, local_now: datetime) -> str | None:
-    """A short plain-text summary of the patient's own record, for the language model."""
-    if patient is None:
-        return None
-    from app.api.features import derive_slots
-    from app.models.clinical import Allergy
-
-    u = db.get(User, patient.user_id)
-    lines = []
-    age = None
-    if patient.date_of_birth:
-        d = patient.date_of_birth
-        t = local_now.date()
-        age = t.year - d.year - ((t.month, t.day) < (d.month, d.day))
-    lines.append(f"Patient: {u.full_name if u else 'Patient'}" + (f", {age} years" if age is not None else "") + (f", {patient.biological_sex}" if getattr(patient, 'biological_sex', None) else ""))
-    team = _care_team(db, patient)
-    lines.append("Doctor: " + (", ".join(team) if team else "none chosen yet"))
-    pairs = _active_items(db, patient, local_now)
-    if pairs:
-        meds = []
-        for _, it in pairs:
-            slots = ", ".join(derive_slots(it.frequency, it.timing_slots))
-            meds.append(f"{it.medication_name} {it.dosage} ({slots}; {it.food_timing or 'no food instruction'}; for {it.purpose or 'not stated'})")
-        lines.append("Current medicines: " + "; ".join(meds))
-    allergies = db.query(Allergy).filter(Allergy.patient_id == patient.id).all()
-    if allergies:
-        lines.append("Allergies: " + ", ".join(a.allergen for a in allergies))
-    diags = db.query(Diagnosis).filter(Diagnosis.patient_id == patient.id, Diagnosis.clinical_status == "active").limit(5).all()
-    if diags:
-        lines.append("Active diagnoses: " + ", ".join(d.condition_name for d in diags))
-    since = datetime.now(timezone.utc) - timedelta(days=14)
-    symptoms = db.query(SymptomLog).filter(SymptomLog.patient_id == patient.id, SymptomLog.created_at >= since).limit(5).all()
-    if symptoms:
-        lines.append("Symptoms logged in the last 2 weeks: " + ", ".join(f"{s.symptom} ({s.severity}/10)" for s in symptoms))
-    v = db.query(VitalMeasurement).filter(VitalMeasurement.patient_id == patient.id).order_by(desc(VitalMeasurement.measured_at)).first()
-    if v and v.systolic_bp:
-        lines.append(f"Latest BP: {v.systolic_bp}/{v.diastolic_bp} mmHg")
-    nxt = (
-        db.query(Appointment)
-        .filter(Appointment.patient_id == patient.id, Appointment.status == "scheduled", Appointment.scheduled_start >= datetime.now(timezone.utc))
-        .order_by(Appointment.scheduled_start)
-        .first()
-    )
-    if nxt:
-        lines.append(f"Next appointment: {nxt.scheduled_start.isoformat()} UTC ({nxt.appointment_type})")
-    abnormal = [f for f in _latest_findings(db, patient) if f["status"] != "normal"][:6]
-    if abnormal:
-        lines.append("Abnormal values in uploaded reports: " + "; ".join(_finding_text(f, "en") for f in abnormal))
-    return "\n".join(lines)

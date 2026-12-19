@@ -8,6 +8,8 @@ import { PatientEHR, PatientIntake, Prescription } from '../types/api';
 import { Alert, Badge, Button, Card, Input } from '../components/ui/Primitives';
 import { apiError, dateLocale, drName } from './common';
 import { ConsumptionReport } from './ConsumptionReport';
+import { SafetyCheck } from './careloop/SafetyCheck';
+import { Rehearsal } from './rehearsal/Rehearsal';
 import {
   blankItem,
   dosePattern,
@@ -28,6 +30,8 @@ interface Draft {
   diagnosis: string;
   instructions: string;
   reason: string;
+  /** Why an allergy warning was overridden; the audit log keeps it */
+  override?: string;
   items: DraftItem[];
 }
 
@@ -158,6 +162,7 @@ export const PrescriptionPad: React.FC<{
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [openMore, setOpenMore] = useState<string | null>(null);
+  const [rehearseKey, setRehearseKey] = useState<string | null>(null);
   const [observed, setObserved] = useState('');
   const [observedDirty, setObservedDirty] = useState(false);
 
@@ -251,6 +256,7 @@ export const PrescriptionPad: React.FC<{
       if (draft.mode === 'edit' && draft.editRxId) {
         await api.post(`/prescriptions/${draft.editRxId}/amend`, {
           amendment_reason: draft.reason.trim(),
+          safety_override_reason: draft.override?.trim() || null,
           tz_offset_minutes: new Date().getTimezoneOffset(),
           diagnosis_reference: draft.diagnosis.trim(),
           instructions: draft.instructions.trim(),
@@ -260,6 +266,7 @@ export const PrescriptionPad: React.FC<{
       } else {
         await api.post('/prescriptions', {
           patient_id: pid,
+          safety_override_reason: draft.override?.trim() || null,
           diagnosis_reference: draft.diagnosis.trim() || null,
           instructions: draft.instructions.trim() || null,
           items,
@@ -272,6 +279,7 @@ export const PrescriptionPad: React.FC<{
         return next;
       });
       qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', pid] });
+      ['care-pulse', 'care-loop', 'safety-check'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       qc.invalidateQueries({ queryKey: ['consumption-report', pid] });
     } catch (err) {
       setError(apiError(err, t('dr_err_rx_create')));
@@ -302,6 +310,8 @@ export const PrescriptionPad: React.FC<{
   };
 
   const current = patients.find((p) => p.id === pid);
+  const named = draft.items.filter((i) => i.medication_name.trim().length > 2);
+  const rehearsed = named.find((i) => i.key === rehearseKey) || named[0];
 
   return (
     <div className="space-y-5">
@@ -433,7 +443,7 @@ export const PrescriptionPad: React.FC<{
             </div>
 
             {draft.items.map((it, idx) => (
-              <div key={it.key} className="rounded-lg border border-slate-200 p-3">
+              <div key={it.key} onFocusCapture={() => setRehearseKey(it.key)} className="rounded-lg border border-slate-200 p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-500">#{idx + 1}</span>
                   {draft.items.length > 1 && (
@@ -539,6 +549,16 @@ export const PrescriptionPad: React.FC<{
               <Input id="rx-reason" label={t('rx_edit_reason')} required value={draft.reason} onChange={(e) => setDraft({ reason: e.target.value })} placeholder={t('rx_edit_reason_ph')} />
             )}
 
+            {pid && (
+              <SafetyCheck
+                patientId={pid}
+                items={draft.items.map((i) => ({ medication_name: i.medication_name, dosage: i.dosage }))}
+                replaces={draft.editRxId}
+                reason={draft.override || ''}
+                onReason={(override) => setDraft({ override })}
+              />
+            )}
+
             {error && <Alert tone="danger">{error}</Alert>}
 
             <div className="flex flex-wrap gap-2">
@@ -553,7 +573,39 @@ export const PrescriptionPad: React.FC<{
         </Card>
 
         {/* Live preview + this patient's prescriptions */}
-        <div className="space-y-4 xl:col-span-2">
+        <div className="min-w-0 space-y-4 xl:col-span-2">
+          {pid && rehearsed && (
+            <div className="space-y-2">
+              {named.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {named.map((i) => (
+                    <button
+                      key={i.key}
+                      type="button"
+                      aria-pressed={i.key === rehearsed.key}
+                      onClick={() => setRehearseKey(i.key)}
+                      className={`rounded-md border px-2.5 py-1 text-xs font-medium ${i.key === rehearsed.key ? 'border-sky-700 bg-sky-700 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-sky-400'}`}
+                    >
+                      {i.medication_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Rehearsal
+                patientId={pid}
+                patientName={intake?.full_name || current?.full_name || ''}
+                item={{
+                  medication_name: rehearsed.medication_name,
+                  dosage: rehearsed.dosage,
+                  frequency: frequencyFor(rehearsed.timing_slots),
+                  duration_days: rehearsed.duration_days,
+                  food_timing: rehearsed.food_timing || null,
+                  timing_slots: rehearsed.timing_slots.length ? rehearsed.timing_slots : null,
+                }}
+                onSlots={(slots) => setItem(rehearsed.key, { timing_slots: SLOTS.filter((s) => slots.includes(s)) })}
+              />
+            </div>
+          )}
           <div>
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{t('rx_preview')}</p>
             <RxPreview

@@ -126,6 +126,7 @@ class PrescriptionCreate(BaseModel):
     instructions: str | None = None
     valid_until: date | None = None
     items: list[PrescriptionItemIn] = Field(min_length=1)
+    safety_override_reason: str | None = Field(default=None, min_length=5, max_length=500)
 
 
 class PrescriptionAmend(BaseModel):
@@ -134,6 +135,7 @@ class PrescriptionAmend(BaseModel):
     valid_until: date | None = None
     amendment_reason: str = Field(min_length=3, max_length=500)
     items: list[PrescriptionItemIn] = Field(min_length=1)
+    safety_override_reason: str | None = Field(default=None, min_length=5, max_length=500)
     # The editor's getTimezoneOffset(): ticks from that local day onwards move to the new version
     tz_offset_minutes: int = Field(default=0, ge=-840, le=840)
 

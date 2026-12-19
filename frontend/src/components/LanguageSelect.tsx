@@ -14,7 +14,7 @@ export const LanguageSelect: React.FC<{ className?: string }> = ({ className }) 
         aria-label={t('language')}
         value={language}
         onChange={(e) => setLanguage(e.target.value as Language)}
-        className="bg-transparent pr-1 text-xs font-medium focus:outline-none"
+        className="cursor-pointer bg-transparent py-0.5 pr-1 text-sm font-medium"
       >
         {LANGUAGES.map((l) => (
           <option key={l.code} value={l.code}>

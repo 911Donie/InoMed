@@ -4,7 +4,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import ai, auth, care, care_requests, documents, scheduling, ehr, features, users_admin
+from app.api import (
+    ai, ai_engine, auth, care, care_loop, care_requests, documents, ehr, features, rehearsal, scheduling, users_admin,
+)
 from app.core.config import get_settings
 from app.database.session import Base, engine
 import app.models  # noqa: F401
@@ -70,6 +72,9 @@ app.include_router(documents.router, prefix=prefix)
 app.include_router(care.router, prefix=prefix)
 app.include_router(ai.router, prefix=prefix)
 app.include_router(features.router, prefix=prefix)
+app.include_router(care_loop.router, prefix=prefix)
+app.include_router(rehearsal.router, prefix=prefix)
+app.include_router(ai_engine.router, prefix=prefix)
 app.include_router(care_requests.router, prefix=prefix)
 app.include_router(scheduling.router, prefix=prefix)
 

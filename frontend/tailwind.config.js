@@ -11,8 +11,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        // Inter has no Tamil or Devanagari letters; the Anek fonts supply them
+        sans: ['Inter', '"Anek Tamil Variable"', '"Anek Devanagari Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', '"Anek Tamil Variable"', '"Anek Devanagari Variable"', 'system-ui', 'sans-serif'],
       },
       colors: {
         // Primary: clinical blue

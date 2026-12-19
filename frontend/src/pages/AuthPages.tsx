@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, ClipboardCheck, Lock, Pill, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { roleHomePath, useAuth } from '../contexts/AuthContext';
@@ -229,13 +229,13 @@ export const AuthPage: React.FC = () => {
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-8">
-          <div className="flex items-center gap-3">
+          <Link to="/" className="flex items-center gap-3">
             <BrandMark className="bg-white/15 ring-1 ring-white/30 backdrop-blur" />
             <div>
               <h1 className="text-lg font-semibold leading-tight text-white">{t('appTitle')}</h1>
               <p className="hidden text-xs text-sky-100/80 sm:block">{t('tagline')}</p>
             </div>
-          </div>
+          </Link>
           <div className="rounded-md bg-white/90 px-1 py-0.5 shadow-sm backdrop-blur">
             <LanguageSelect />
           </div>

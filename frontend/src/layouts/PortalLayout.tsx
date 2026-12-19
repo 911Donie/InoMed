@@ -15,12 +15,15 @@ import { useAuth } from '../contexts/AuthContext';
 import { Badge, BrandMark, Button } from '../components/ui/Primitives';
 import { LanguageSelect } from '../components/LanguageSelect';
 import { NotificationBell } from '../components/NotificationBell';
+import { DemoGuide } from '../features/careloop/DemoGuide';
 
 export interface NavItem {
   to: string;
   label: string;
   icon: React.ReactNode;
   end?: boolean;
+  /** Heading shown above the first item of a group */
+  group?: string;
   /** Count shown as a pill (e.g. pending requests); hidden when 0 */
   badge?: number;
 }
@@ -51,7 +54,7 @@ export const PortalLayout: React.FC<{
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    navigate('/');
   };
 
   const toggleClass = (on: boolean) =>
@@ -107,8 +110,9 @@ export const PortalLayout: React.FC<{
 
             <nav aria-label={t('ly_portal_nav')} className="space-y-0.5 px-3 py-4">
               {navItems.map((item) => (
+                <React.Fragment key={item.to}>
+                {item.group && <p className="px-3 pb-1 pt-4 text-xs font-medium text-slate-500">{item.group}</p>}
                 <NavLink
-                  key={item.to}
                   to={item.to}
                   end={item.end}
                   onClick={() => setMobileOpen(false)}
@@ -128,6 +132,7 @@ export const PortalLayout: React.FC<{
                     </span>
                   )}
                 </NavLink>
+                </React.Fragment>
               ))}
             </nav>
           </div>
@@ -155,7 +160,7 @@ export const PortalLayout: React.FC<{
       </aside>
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Accessibility & Utility Bar */}
         <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 bg-white/80 px-4 py-2 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-2 rounded-full bg-rose-50/80 px-3 py-1 text-xs text-rose-700 ring-1 ring-inset ring-rose-100">
@@ -196,8 +201,9 @@ export const PortalLayout: React.FC<{
           </div>
         </div>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 animate-fade-up p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 animate-fade-up p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24">{children}</main>
       </div>
+      <DemoGuide />
     </div>
   );
 };

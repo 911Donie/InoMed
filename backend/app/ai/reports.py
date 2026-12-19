@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
-from app.ai import knowledge as kb
+from app.ai import knowledge as kb, service, tasks
 from app.models.clinical import Diagnosis, LaboratoryResult, MedicalDocument, Prescription, VitalMeasurement
 from app.models.features import CareRequest, DocumentExtraction, SymptomLog
 from app.models.organization import Patient
@@ -215,8 +215,8 @@ def _soft_lower(name: str) -> str:
     return " ".join(w if any(ch.isupper() for ch in w[1:]) or any(ch.isdigit() for ch in w) else w.lower() for w in name.split(" "))
 
 
-def build_report_review(db: Session, patient: Patient, *, doctor_id=None) -> dict[str, Any]:
-    user = db.get(User, patient.user_id)
+def build_report_review(db: Session, patient: Patient, *, user: User, doctor_id=None) -> dict[str, Any]:
+    patient_user = db.get(User, patient.user_id)
     sex = patient.biological_sex if patient.biological_sex in ("male", "female") else None
 
     docs = (
@@ -357,7 +357,7 @@ def build_report_review(db: Session, patient: Patient, *, doctor_id=None) -> dic
     # ---- Narrative ----
     age = _age(patient.date_of_birth)
     who = ", ".join(filter(None, [f"{age} y" if age is not None else None, patient.biological_sex if patient.biological_sex != "unknown" else None]))
-    narrative_parts = [f"{user.full_name if user else 'The patient'}{f' ({who})' if who else ''}"]
+    narrative_parts = [f"{patient_user.full_name if patient_user else 'The patient'}{f' ({who})' if who else ''}"]
     if care:
         narrative_parts.append(f"came with \"{care.consultation_need.strip().rstrip('.')}\"")
     if symptoms:
@@ -377,14 +377,14 @@ def build_report_review(db: Session, patient: Patient, *, doctor_id=None) -> dic
         narrative += " The evidence points towards " + ", ".join(_soft_lower(c["name"]) for c in conditions[:3]) + " — for the doctor to confirm or rule out."
 
     provider = "rule_based"
-    llm_text = _llm_narrative(points, conditions, who)
+    llm_text = _ai_narrative(db, user, patient, points, conditions, who)
     if llm_text:
         narrative, provider = llm_text, "llm"
 
     return {
         "patient": {
             "id": str(patient.id),
-            "full_name": user.full_name if user else None,
+            "full_name": patient_user.full_name if patient_user else None,
             "age": age,
             "biological_sex": patient.biological_sex,
             "medical_record_number": patient.medical_record_number,
@@ -401,20 +401,21 @@ def build_report_review(db: Session, patient: Patient, *, doctor_id=None) -> dic
     }
 
 
-def _llm_narrative(points: list[dict], conditions: list[dict], who: str) -> str | None:
-    from app.ai.engine import OpenAICompatibleProvider, get_llm_provider
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
-    provider = get_llm_provider()
-    if not isinstance(provider, OpenAICompatibleProvider) or not points:
+
+def _ai_narrative(db: Session, user: User, patient: Patient, points: list[dict], conditions: list[dict], who: str) -> str | None:
+    """A written summary from the AI engine, or None to keep the rule-based one. A number that is not in the facts discards it."""
+    if not points:
         return None
     facts = "\n".join(f"- {p['text']}" for p in points)
     conds = "\n".join(f"- {c['name']}: {'; '.join(c['evidence'])}" for c in conditions)
-    system = (
-        "You help a doctor in India review a patient before a consultation. Write 3–5 sentences, clinical and concise: "
-        "what the patient is facing, the key abnormal results with values, and which conditions the evidence points to and "
-        "what would confirm or rule them out. Use only the facts given; do not invent values; do not prescribe."
+    material = f"<facts>\nPatient: {who or 'adult'}\n{facts}\n\nPossible conditions:\n{conds or 'none'}\n</facts>"
+    got = service.ask(
+        db, feature="reports", user=user, patient=patient, system=tasks.REPORT_INSTRUCTIONS, answer_type=tasks.ReportSummary, text=material,
     )
-    return provider.complete(system, [{"role": "user", "content": f"Patient: {who or 'adult'}\nFacts:\n{facts}\n\nPossible conditions:\n{conds or 'none'}"}], max_tokens=350, temperature=0.2)
+    summary = got.value.summary.strip() if got.value else ""
+    return summary if summary and set(_NUMBER.findall(summary)) <= set(_NUMBER.findall(material)) else None
 
 
 def patient_report_brief(db: Session, patient: Patient) -> list[dict]:

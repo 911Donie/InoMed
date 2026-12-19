@@ -85,7 +85,7 @@ def get_report_review(
     from app.ai.reports import build_report_review
 
     patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=False)
-    review = build_report_review(db, patient, doctor_id=doctor.id)
+    review = build_report_review(db, patient, user=user, doctor_id=doctor.id)
     log_audit_event(
         db,
         actor_user_id=user.id,
@@ -147,14 +147,17 @@ def query_ai_assistant(
     elif user.role == UserRole.PATIENT.value:
         patient = db.query(Patient).filter(Patient.user_id == user.id).first()
 
-    return answer_healthcare_assistant(
+    answer = answer_healthcare_assistant(
         db,
         question=payload.question,
         language=payload.language,
+        user=user,
         patient=patient,
         history=[t.model_dump() for t in payload.history],
         tz_offset_minutes=payload.tz_offset_minutes,
     )
+    db.commit()  # keeps the AI usage row, if an engine was asked
+    return answer
 
 
 # ---------------- PREVENTIVE CARE PLANS ----------------

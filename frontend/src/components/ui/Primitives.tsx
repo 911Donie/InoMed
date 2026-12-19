@@ -106,7 +106,7 @@ export const Badge: React.FC<{
     red: 'bg-rose-50 text-rose-800 ring-rose-200/70',
   };
   return (
-    <span className={clsx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset', tones[tone], className)}>
+    <span className={clsx('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset', tones[tone], className)}>
       {children}
     </span>
   );
