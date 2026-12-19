@@ -28,6 +28,8 @@ class SafetyCheckItem(BaseModel):
 
 class SafetyCheckRequest(BaseModel):
     items: list[SafetyCheckItem] = Field(min_length=1, max_length=20)
+    # The prescription being edited: its own medicines are about to be replaced, so they are not duplicates
+    replaces_prescription_id: uuid.UUID | None = None
 
 
 class AdvisoryCreate(BaseModel):

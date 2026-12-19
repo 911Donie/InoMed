@@ -1,4 +1,4 @@
-"""Tests for InoMed modules: symptom tracker, prevention library, medicine schedule, follow-ups, multilingual chatbot."""
+"""Tests for MediBridge modules: symptom tracker, prevention library, medicine schedule, follow-ups, multilingual chatbot."""
 from datetime import datetime, timedelta, timezone
 import uuid
 
@@ -184,7 +184,7 @@ def test_medicine_schedule_dose_logging_and_adherence(client):
     future = client.post(
         f"{API}/medications/doses",
         headers=pat,
-        json={"prescription_item_id": amlo["prescription_item_id"], "slot": "morning", "status": "taken", "dose_date": (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()},
+        json={"prescription_item_id": amlo["prescription_item_id"], "slot": "morning", "status": "taken", "dose_date": (datetime.now(timezone.utc).date() + timedelta(days=2)).isoformat()},
     )
     assert future.status_code == 400
 
@@ -245,6 +245,7 @@ def test_follow_up_scheduling_with_meet_links(client):
     pat = auth_headers(client, PATIENT)
     pat_id = _patient_id(client, pat)
     start = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+    later = (datetime.now(timezone.utc) + timedelta(days=2, hours=1)).isoformat()  # a doctor cannot double-book a slot
 
     sugg = client.get(f"{API}/follow-ups/suggestion", headers=doc, params={"patient_id": pat_id})
     assert sugg.status_code == 200
@@ -283,7 +284,7 @@ def test_follow_up_scheduling_with_meet_links(client):
     pending = client.post(
         f"{API}/follow-ups",
         headers=doc,
-        json={"patient_id": pat_id, "scheduled_start": start, "mode": "teleconsultation", "reason": "Lab review"},
+        json={"patient_id": pat_id, "scheduled_start": later, "mode": "teleconsultation", "reason": "Lab review"},
     )
     assert pending.json()["meeting_link_pending"] is True
     appt_id = pending.json()["id"]
@@ -300,7 +301,7 @@ def test_follow_up_scheduling_with_meet_links(client):
     # Times come back with a UTC offset (SQLite drops tzinfo; browsers would read naive strings as local time)
     returned = datetime.fromisoformat(appt["scheduled_start"])
     assert returned.tzinfo is not None
-    assert returned == datetime.fromisoformat(start)
+    assert returned == datetime.fromisoformat(later)
 
     # Colleague without a care relationship cannot schedule for this patient
     colleague = auth_headers(client, COLLEAGUE)

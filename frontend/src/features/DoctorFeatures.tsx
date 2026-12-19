@@ -6,6 +6,7 @@ import { api } from '../services/api';
 import { Adherence, AppointmentRow, FollowUpSuggestion, SymptomLog } from '../types/api';
 import { Alert, Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
 import { TriageBadge, apiError, dateLocale } from './common';
+import { DaySchedule, useMySchedule } from './DaySchedule';
 
 const MEET_RE = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(\?[\w=&.-]*)?$/;
 
@@ -59,6 +60,11 @@ export const FollowUpForm: React.FC<{
   const [meetLink, setMeetLink] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const mySchedule = useMySchedule(14);
+  const pickedIso = (() => {
+    const d = new Date(start);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  })();
 
   useEffect(() => {
     if (!sugg) return;
@@ -88,6 +94,7 @@ export const FollowUpForm: React.FC<{
       });
       qc.invalidateQueries({ queryKey: ['doctor-appointments'] });
       qc.invalidateQueries({ queryKey: ['symptom-alerts'] });
+      qc.invalidateQueries({ queryKey: ['my-schedule'] });
       onDone(
         res.data.meeting_link_pending
           ? t('ft_fuScheduledPending')
@@ -141,7 +148,29 @@ export const FollowUpForm: React.FC<{
           <option value="soon">{t('priority_soon')}</option>
           <option value="urgent">{t('priority_urgent')}</option>
         </Select>
-        <Input label={t('ft_dateTime')} type="datetime-local" required value={start} min={toLocalInput(new Date())} onChange={(e) => setStart(e.target.value)} />
+        {mySchedule.data?.has_schedule && (
+          <div className="space-y-1.5 sm:col-span-2">
+            <span className="block text-xs font-medium text-slate-600">{t('da_pick_time')}</span>
+            <DaySchedule
+              days={mySchedule.data.days}
+              doctorView
+              selectable
+              selectedStart={mySchedule.data.days.some((d) => d.slots.some((sl) => sl.start === pickedIso)) ? pickedIso : null}
+              onSelect={(sl) => {
+                setStart(toLocalInput(new Date(sl.start)));
+                setDuration('30');
+              }}
+            />
+          </div>
+        )}
+        <Input
+          label={mySchedule.data?.has_schedule ? t('da_or_custom') : t('ft_dateTime')}
+          type="datetime-local"
+          required
+          value={start}
+          min={toLocalInput(new Date())}
+          onChange={(e) => setStart(e.target.value)}
+        />
         <Select label={t('ft_duration')} value={duration} onChange={(e) => setDuration(e.target.value)}>
           {['15', '20', '30', '45'].map((d) => (
             <option key={d} value={d}>
@@ -270,7 +299,7 @@ const AlertRow: React.FC<{ alert: SymptomLog; onMsg: (m: string) => void }> = ({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-bold text-slate-900">{alert.patient_name}</p>
+            <p className="font-semibold text-slate-900">{alert.patient_name}</p>
             <span className="font-mono text-xs text-slate-500">{alert.medical_record_number}</span>
             <TriageBadge level={alert.triage_level} />
             {alert.status !== 'open' && <Badge tone="neutral">{label('status_', alert.status)}</Badge>}
@@ -357,7 +386,7 @@ export const SymptomAlerts: React.FC = () => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">{t('symptomAlerts')}</h1>
+          <h1 className="text-xl font-semibold text-slate-900">{t('symptomAlerts')}</h1>
           <p className="text-sm text-slate-600">{t('ft_alertsIntro')}</p>
         </div>
         <label className="flex items-center gap-2 text-xs text-slate-700">
@@ -397,17 +426,17 @@ export const PatientMonitoringCard: React.FC<{ patientId: string }> = ({ patient
   });
   return (
     <Card>
-      <h2 className="mb-3 text-base font-bold text-slate-900">{t('ft_homeMonitoring')}</h2>
+      <h2 className="mb-3 text-base font-semibold text-slate-900">{t('ft_homeMonitoring')}</h2>
       <div className="mb-3 flex flex-wrap gap-4 text-xs">
         <div>
           <p className="uppercase tracking-wide text-slate-500">{t('ft_adherence7dMeds')}</p>
-          <p className={`text-xl font-bold ${adherence?.overall_percent != null && adherence.overall_percent < 70 ? 'text-rose-700' : 'text-slate-900'}`}>
+          <p className={`text-xl font-semibold ${adherence?.overall_percent != null && adherence.overall_percent < 70 ? 'text-rose-700' : 'text-slate-900'}`}>
             {adherence?.overall_percent != null ? `${adherence.overall_percent}%` : '—'}
           </p>
         </div>
         <div>
           <p className="uppercase tracking-wide text-slate-500">{t('ft_openSymptomReports')}</p>
-          <p className="text-xl font-bold text-slate-900">{symptoms.filter((s) => s.status === 'open').length}</p>
+          <p className="text-xl font-semibold text-slate-900">{symptoms.filter((s) => s.status === 'open').length}</p>
         </div>
       </div>
       {adherence && adherence.items.length > 0 && (
@@ -424,7 +453,7 @@ export const PatientMonitoringCard: React.FC<{ patientId: string }> = ({ patient
           ))}
         </ul>
       )}
-      <p className="mb-1 text-xs font-bold uppercase text-slate-500">{t('ft_recentSymptoms')}</p>
+      <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{t('ft_recentSymptoms')}</p>
       <ul className="max-h-48 space-y-1.5 overflow-y-auto text-xs">
         {symptoms.slice(0, 8).map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-2 border-b border-slate-100 py-1">

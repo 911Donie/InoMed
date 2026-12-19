@@ -590,7 +590,7 @@ def seed_demo_data(db: Session) -> None:
             user_id=patient1_user.id,
             category="appointment",
             title="Upcoming appointment reminder",
-            message_preview="You have an upcoming teleconsultation scheduled in your UnifiedCare calendar.",
+            message_preview="You have an upcoming teleconsultation scheduled in your MediBridge calendar.",
             action_url="/patient/appointments",
         )
     )

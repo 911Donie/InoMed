@@ -7,7 +7,7 @@ import { Alert, Badge, Button, Card, Input } from '../../components/ui/Primitive
 import { apiError, dateLocale } from '../common';
 
 type ProviderId = 'anthropic' | 'openai' | 'gemini';
-const FEATURES = ['rehearsal', 'listening', 'photo', 'assistant'] as const;
+const FEATURES = ['rehearsal', 'listening', 'photo', 'assistant', 'reports'] as const;
 
 interface Provider {
   id: ProviderId;

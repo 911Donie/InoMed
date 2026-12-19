@@ -51,6 +51,14 @@ class RegisterHospitalRequest(BaseModel):
     is_rural_clinic: bool = False
 
 
+class SetupAdminRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str = Field(min_length=2, max_length=200)
+    phone_number: str | None = Field(default=None, max_length=32)
+    preferred_language: str = Field(default="en", pattern="^(en|ta|hi)$")
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)

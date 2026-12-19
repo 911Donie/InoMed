@@ -180,3 +180,19 @@ def test_opening_the_care_view_is_visible_in_the_patients_audit_log(client):
     assert client.get(f"{API}/patients/{pid}/care-loop", headers=doc).status_code == 200
     log = client.get(f"{API}/patients/{pid}/audit-log", headers=pat).json()
     assert any(entry["action"] == "view_care_loop" for entry in log)
+
+
+def test_editing_a_prescription_does_not_flag_its_own_medicines(client):
+    doctor = auth_headers(client, "doctor.verified@unifiedcare.example")
+    patient = client.get("/api/v1/patients/me/ehr", headers=auth_headers(client, "patient.demo@unifiedcare.example")).json()
+    rx = next(r for r in patient["prescriptions"] if r["status"] == "active")
+    item = {"medication_name": rx["items"][0]["medication_name"], "dosage": rx["items"][0]["dosage"]}
+    kinds = lambda body: [f["kind"] for f in client.post(f"/api/v1/patients/{patient['patient']['id']}/safety-check", json=body, headers=doctor).json()["flags"]]
+    assert "duplicate" in kinds({"items": [item]})
+    assert "duplicate" not in kinds({"items": [item], "replaces_prescription_id": rx["id"]})
+
+
+def test_saving_a_profile_works(client):
+    h = auth_headers(client, "patient2.demo@unifiedcare.example")
+    r = client.patch("/api/v1/auth/me", json={"preferred_language": "en"}, headers=h)
+    assert r.status_code == 200, r.text

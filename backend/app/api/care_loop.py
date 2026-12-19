@@ -369,7 +369,7 @@ def prescribing_safety_check(patient_id: uuid.UUID, payload: SafetyCheckRequest,
     """Runs while the doctor types: allergies, active medicines and the remedies the patient has disclosed."""
     patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=False)
     meds = _medicines(db, patient)
-    active = [m["name"] for m in meds]
+    active = [m["name"] for m in meds if m["rx"].id != payload.replaces_prescription_id]
     allergies = [a for (a,) in db.query(Allergy.allergen).filter(Allergy.patient_id == patient.id, Allergy.is_active.is_(True))]
     remedies = [k for (k,) in db.query(RemedyLog.remedy_key).filter(RemedyLog.patient_id == patient.id, RemedyLog.status == "active", RemedyLog.remedy_key.is_not(None))]
     flags: list[dict] = []

@@ -4,6 +4,7 @@ import {
   Eye,
   LogOut,
   Menu,
+  PhoneCall,
   ShieldCheck,
   Type,
   WifiOff,
@@ -11,11 +12,10 @@ import {
 } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { useAuth } from '../contexts/AuthContext';
-import { Badge, Button } from '../components/ui/Primitives';
+import { Badge, BrandMark, Button } from '../components/ui/Primitives';
 import { LanguageSelect } from '../components/LanguageSelect';
 import { NotificationBell } from '../components/NotificationBell';
 import { DemoGuide } from '../features/careloop/DemoGuide';
-import { Logo } from '../components/Logo';
 
 export interface NavItem {
   to: string;
@@ -24,6 +24,8 @@ export interface NavItem {
   end?: boolean;
   /** Heading shown above the first item of a group */
   group?: string;
+  /** Count shown as a pill (e.g. pending requests); hidden when 0 */
+  badge?: number;
 }
 
 export const PortalLayout: React.FC<{
@@ -55,13 +57,25 @@ export const PortalLayout: React.FC<{
     navigate('/');
   };
 
+  const toggleClass = (on: boolean) =>
+    `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+      on ? 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-200' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+    }`;
+  const initials = (user?.full_name || '?')
+    .replace(/^dr\.?\s+/i, '')
+    .split(/\s+/)
+    .filter((w) => w && !/^demo$/i.test(w))
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
+    <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Mobile Header */}
-      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
-        <div className="flex items-center gap-2">
-          <Logo className="h-7 w-7 text-sky-700" />
-          <span className="font-bold text-slate-900">{t('appTitle')}</span>
+      <header className="flex items-center justify-between border-b border-slate-200/70 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <BrandMark size="sm" />
+          <span className="font-display font-semibold text-slate-900">{t('appTitle')}</span>
         </div>
         <button
           aria-label={t('ly_toggle_nav')}
@@ -76,55 +90,65 @@ export const PortalLayout: React.FC<{
       <aside
         className={`${
           mobileOpen ? 'block' : 'hidden'
-        } w-full shrink-0 border-r border-slate-200 bg-white lg:block lg:w-64`}
+        } w-full shrink-0 border-r border-slate-200/70 bg-white/85 backdrop-blur lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:overflow-y-auto`}
       >
-        <div className="flex h-full flex-col justify-between p-4">
+        <div className="flex min-h-full flex-col justify-between">
           <div>
-            <div className="hidden items-center gap-2.5 px-2 py-2 lg:flex">
-              <Logo className="h-9 w-9 shrink-0 text-sky-700" />
-              <div>
-                <p className="text-base font-bold leading-tight text-slate-900">{t('appTitle')}</p>
-                <p className="text-xs text-slate-600">{portalTitle}</p>
+            <div className="hidden items-center gap-3 px-5 pb-3 pt-5 lg:flex">
+              <BrandMark />
+              <div className="min-w-0">
+                <p className="font-display text-[15px] font-semibold leading-tight text-slate-900">{t('appTitle')}</p>
+                <p className="truncate text-xs text-slate-500">{portalTitle}</p>
               </div>
             </div>
 
             {user?.is_demo && (
-              <div className="mt-3 px-2">
+              <div className="px-5 pt-2">
                 <Badge tone="amber">{t('demoBadge')}</Badge>
               </div>
             )}
 
-            <nav aria-label={t('ly_portal_nav')} className="mt-5 space-y-1">
+            <nav aria-label={t('ly_portal_nav')} className="space-y-0.5 px-3 py-4">
               {navItems.map((item) => (
                 <React.Fragment key={item.to}>
-                {item.group && <p className="px-3 pb-1 pt-4 text-xs font-semibold text-slate-600">{item.group}</p>}
+                {item.group && <p className="px-3 pb-1 pt-4 text-xs font-medium text-slate-500">{item.group}</p>}
                 <NavLink
                   to={item.to}
                   end={item.end}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                    `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors [&>svg]:h-4 [&>svg]:w-4 ${
                       isActive
-                        ? 'bg-sky-100 font-semibold text-sky-900'
-                        : 'text-slate-700 hover:bg-slate-100'
+                        ? 'bg-sky-50 font-medium text-sky-900 shadow-ring [&>svg]:text-sky-700'
+                        : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 [&>svg]:text-slate-400'
                     }`
                   }
                 >
                   {item.icon}
                   <span>{item.label}</span>
+                  {!!item.badge && (
+                    <span className="ml-auto min-w-[1.25rem] rounded-full bg-sky-700 px-1.5 py-0.5 text-center text-[10px] font-semibold leading-none text-white">
+                      {item.badge}
+                    </span>
+                  )}
                 </NavLink>
                 </React.Fragment>
               ))}
             </nav>
           </div>
 
-          <div className="mt-6 space-y-3 border-t border-slate-200 pt-4">
-            <div className="rounded-lg bg-slate-50 p-3 text-xs">
-              <p className="font-semibold text-slate-900">{user?.full_name}</p>
-              <p className="truncate text-slate-500">{user?.email}</p>
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-teal-700" />
-                <span className="text-slate-700">{user ? roleLabel(user.role) : null}</span>
+          <div className="space-y-3 border-t border-slate-200/70 p-4">
+            <div className="flex items-center gap-3 px-1 text-xs">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-100 to-sky-100 font-display text-[13px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200/70">
+                {initials || '?'}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-medium text-slate-900">{user?.full_name}</p>
+                <p className="truncate text-slate-500">{user?.email}</p>
+                <div className="mt-0.5 flex items-center gap-1 text-slate-500">
+                  <ShieldCheck className="h-3 w-3 text-teal-600" />
+                  <span>{user ? roleLabel(user.role) : null}</span>
+                </div>
               </div>
             </div>
             <Button variant="outline" className="w-full" onClick={handleLogout}>
@@ -138,19 +162,19 @@ export const PortalLayout: React.FC<{
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Accessibility & Utility Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-2 text-xs text-rose-700">
-            <span className="font-semibold">{t('emergencyBanner')}</span>
+        <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 bg-white/80 px-4 py-2 backdrop-blur-md sm:px-6">
+          <div className="flex items-center gap-2 rounded-full bg-rose-50/80 px-3 py-1 text-xs text-rose-700 ring-1 ring-inset ring-rose-100">
+            <PhoneCall className="h-3.5 w-3.5" />
+            <span className="font-medium">{t('emergencyBanner')}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1">
             <LanguageSelect />
+            <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:block" aria-hidden="true" />
             <button
               type="button"
               aria-pressed={lowBandwidth}
               onClick={() => setLowBandwidth(!lowBandwidth)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                lowBandwidth ? 'border-teal-600 bg-teal-50 text-teal-800' : 'border-slate-200 text-slate-700'
-              }`}
+              className={toggleClass(lowBandwidth)}
             >
               <WifiOff className="h-3.5 w-3.5" />
               {t('lowBandwidth')}
@@ -159,9 +183,7 @@ export const PortalLayout: React.FC<{
               type="button"
               aria-pressed={largeText}
               onClick={() => setLargeText(!largeText)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                largeText ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-700'
-              }`}
+              className={toggleClass(largeText)}
             >
               <Type className="h-3.5 w-3.5" />
               {t('largeText')}
@@ -170,9 +192,7 @@ export const PortalLayout: React.FC<{
               type="button"
               aria-pressed={highContrast}
               onClick={() => setHighContrast(!highContrast)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                highContrast ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700'
-              }`}
+              className={toggleClass(highContrast)}
             >
               <Eye className="h-3.5 w-3.5" />
               {t('highContrast')}
@@ -181,7 +201,7 @@ export const PortalLayout: React.FC<{
           </div>
         </div>
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 animate-fade-up p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24">{children}</main>
       </div>
       <DemoGuide />
     </div>

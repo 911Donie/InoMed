@@ -1,10 +1,10 @@
-# InoMed demo script
+# MediBridge demo script
 
 About seven minutes for everything, two browser tabs at most. Every step also works from the **Demo guide** button at the bottom right of the app, which signs you in to the right account.
 
 ## Before you go on stage
 
-1. Stop the backend, delete `backend/unifiedcare_dev.db`, and start the backend again. The demo data is dated relative to the day it is created, so a fresh database makes every date recent.
+1. Stop the backend, delete `backend/unifiedcare_dev.db`, run `python -m app.seed` in the `backend` folder, and start the backend again. The app starts empty without that command. The demo data is dated relative to the day it is created, so a fresh database makes every date recent.
 2. Use Chrome or Edge and allow the microphone. Chrome may send speech to its own online service, so you need internet for the microphone. Every box also accepts typing, so a noisy hall or bad Wi-Fi does not stop you.
 3. Open the landing page signed out, in English.
 4. If you want to show an AI engine, sign in as the administrator, open **AI engine**, paste your key and press **Save and test**. Do this before the demo so the key is never on the big screen. Everything except photo reading and describing your day aloud works without it.
@@ -39,7 +39,7 @@ Close by switching the language to Tamil on the patient's home page: the advisor
 
 **What is new here?** Teach-back, the Naranjo scale and interaction checkers all exist. We found teach-back apps, but did not find one that checks a patient's own spoken words in Tamil and Hindi against the signed prescription, and connects that with home remedies and side effects in one list for the doctor. We also did not find a tool that plays an unsigned prescription through the patient's own working days and fasts and then checks itself against the doses taken. Say "we did not find", not "first in the world": our search was short.
 
-**Does it work?** Reviews of teach-back report better understanding, though the studies vary in quality. InoMed itself has not been tested with patients. The next step would be a small pilot: compare how many patients can correctly describe their medicine after one week, with and without Say it back.
+**Does it work?** Reviews of teach-back report better understanding, though the studies vary in quality. MediBridge itself has not been tested with patients. The next step would be a small pilot: compare how many patients can correctly describe their medicine after one week, with and without Say it back.
 
 **Does a dose that does not fit really get missed more often?** That is the claim to test, and the app has a page for it: **Rehearsal check**. Today it holds invented patients, so do not quote its percentages as a result.
 
@@ -49,7 +49,7 @@ Close by switching the language to Tamil on the patient's home page: the advisor
 
 **Is the district data real?** No. The counts are synthetic and labelled. Groups with fewer than five reports are never shown.
 
-**What about privacy?** InoMed receives text, not audio. Doctors see only patients they care for or who gave consent, and opening a patient's care view is logged where the patient can see it. District counts hold no patient identifier. Text goes to an AI company only if the administrator turned an engine on and the patient agreed, and names and numbers are removed first.
+**What about privacy?** MediBridge receives text, not audio. Doctors see only patients they care for or who gave consent, and opening a patient's care view is logged where the patient can see it. District counts hold no patient identifier. Text goes to an AI company only if the administrator turned an engine on and the patient agreed, and names and numbers are removed first.
 
 ## Known limits
 

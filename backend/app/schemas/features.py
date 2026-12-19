@@ -48,8 +48,11 @@ class PreventionGuideReview(BaseModel):
 class DoseLogCreate(BaseModel):
     prescription_item_id: uuid.UUID
     slot: str = Field(pattern="^(morning|afternoon|evening|night)$")
-    status: str = Field(pattern="^(taken|skipped)$")
+    # "pending" clears an earlier tick (the patient un-checked the box)
+    status: str = Field(pattern="^(taken|skipped|pending)$")
     dose_date: date | None = None
+    # The browser's getTimezoneOffset(), so the course's first day matches the patient's calendar
+    tz_offset_minutes: int = Field(default=0, ge=-840, le=840)
 
 
 class FollowUpCreate(BaseModel):
@@ -66,3 +69,51 @@ class FollowUpCreate(BaseModel):
     @classmethod
     def _strip(cls, v: str | None) -> str | None:
         return v.strip() if v and v.strip() else None
+
+
+class CareRequestCreate(BaseModel):
+    doctor_id: uuid.UUID
+    consultation_need: str = Field(min_length=3, max_length=1000)
+    preliminary_symptoms: str | None = Field(default=None, max_length=2000)
+    # Optional profile details so the doctor sees age and sex on the prescription pad
+    date_of_birth: date | None = None
+    biological_sex: str | None = Field(default=None, pattern="^(male|female|other|unknown)$")
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def _dob_in_past(cls, v: date | None) -> date | None:
+        if v is not None and (v > date.today() or v.year < 1900):
+            raise ValueError("Date of birth must be a real past date.")
+        return v
+
+
+class CareRequestAccept(BaseModel):
+    """The first visit is always in person, so accepting requires its time and place."""
+
+    scheduled_start: datetime
+    duration_minutes: int = Field(default=30, ge=10, le=180)
+    visit_location: str = Field(min_length=3, max_length=500)
+    visit_instructions: str | None = Field(default=None, max_length=2000)
+
+
+class CareRequestDecline(BaseModel):
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class IntakeUpdate(BaseModel):
+    observed_symptoms: str = Field(max_length=4000)
+
+
+class AppointmentRequestCreate(BaseModel):
+    # follow_up: a new visit at a free slot; reschedule: move a scheduled visit to a free slot
+    kind: str = Field(pattern="^(follow_up|reschedule)$")
+    doctor_id: uuid.UUID | None = None
+    appointment_id: uuid.UUID | None = None
+    scheduled_start: datetime
+    appointment_type: str = Field(default="in_person", pattern="^(in_person|teleconsultation)$")
+    reason: str | None = Field(default=None, max_length=1000)
+    tz_offset_minutes: int = Field(default=0, ge=-840, le=840)
+
+
+class AppointmentRequestDecline(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)

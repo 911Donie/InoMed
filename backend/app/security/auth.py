@@ -78,7 +78,7 @@ def generate_totp_secret() -> str:
 
 
 def get_totp_provisioning_uri(secret: str, email: str) -> str:
-    return pyotp.TOTP(secret).provisioning_uri(name=email, issuer_name="UnifiedCare AI")
+    return pyotp.TOTP(secret).provisioning_uri(name=email, issuer_name="MediBridge")
 
 
 def verify_totp_code(secret: str, code: str) -> bool:

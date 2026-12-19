@@ -1,4 +1,4 @@
-"""Explainable, rule-based symptom triage for the InoMed symptom tracker.
+"""Explainable, rule-based symptom triage for the MediBridge symptom tracker.
 
 This is NOT a diagnosis. It decides how quickly the care team should look at a patient-reported symptom,
 and always tells the patient why. Every rule that fires is returned in `reasons`.

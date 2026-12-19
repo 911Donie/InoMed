@@ -10,7 +10,7 @@ export const LANGUAGES: { code: Language; label: string; native: string }[] = [
 ];
 
 const CORE_TRANSLATIONS: Record<string, Entry> = {
-  appTitle: { en: 'InoMed', ta: 'இனோமெட்', hi: 'इनोमेड' },
+  appTitle: { en: 'MediBridge', ta: 'மெடிபிரிட்ஜ்', hi: 'मेडीब्रिज' },
   tagline: {
     en: 'Unified patient–doctor portal for records, prevention & follow-ups',
     ta: 'பதிவுகள், தடுப்பு மற்றும் பின்தொடர்தலுக்கான ஒருங்கிணைந்த நோயாளி–மருத்துவர் தளம்',
@@ -52,7 +52,7 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
   },
   language: { en: 'Language', ta: 'மொழி', hi: 'भाषा' },
 
-  // InoMed modules
+  // MediBridge modules
   myMedicines: { en: 'My Medicines', ta: 'என் மருந்துகள்', hi: 'मेरी दवाइयाँ' },
   symptomTracker: { en: 'Symptom Tracker', ta: 'அறிகுறி கண்காணிப்பு', hi: 'लक्षण ट्रैकर' },
   preventionLibrary: { en: 'Disease Prevention', ta: 'நோய் தடுப்பு', hi: 'रोग से बचाव' },
@@ -67,9 +67,9 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
   approvedBy: { en: 'Approved by', ta: 'அங்கீகரித்தவர்', hi: 'स्वीकृतकर्ता' },
   searchDiseases: { en: 'Search a disease (e.g. cold, dengue)', ta: 'நோயைத் தேடுக (எ.கா. சளி, டெங்கு)', hi: 'बीमारी खोजें (जैसे सर्दी, डेंगू)' },
   preventionIntro: {
-    en: 'Only guidance reviewed and approved by a verified InoMed doctor is shown here.',
-    ta: 'சரிபார்க்கப்பட்ட இனோமெட் மருத்துவர் அங்கீகரித்த வழிகாட்டுதல் மட்டுமே இங்கே காட்டப்படும்.',
-    hi: 'यहाँ केवल सत्यापित इनोमेड डॉक्टर द्वारा जाँची और स्वीकृत जानकारी दिखाई जाती है।',
+    en: 'Only guidance reviewed and approved by a verified MediBridge doctor is shown here.',
+    ta: 'சரிபார்க்கப்பட்ட மெடிபிரிட்ஜ் மருத்துவர் அங்கீகரித்த வழிகாட்டுதல் மட்டுமே இங்கே காட்டப்படும்.',
+    hi: 'यहाँ केवल सत्यापित मेडीब्रिज डॉक्टर द्वारा जाँची और स्वीकृत जानकारी दिखाई जाती है।',
   },
   all: { en: 'All', ta: 'அனைத்தும்', hi: 'सभी' },
   cat_infectious: { en: 'Infectious', ta: 'தொற்று', hi: 'संक्रामक' },
@@ -89,9 +89,9 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
   doctorAlerted: { en: 'Doctor alerted', ta: 'மருத்துவருக்குத் தெரிவிக்கப்பட்டது', hi: 'डॉक्टर को सूचित किया' },
   whyThisLevel: { en: 'Why this level', ta: 'இந்த நிலைக்கான காரணம்', hi: 'यह स्तर क्यों' },
   symptomIntro: {
-    en: 'Track how you feel. InoMed checks each entry for warning signs and alerts your doctor when it needs attention.',
-    ta: 'உங்கள் உடல்நிலையைப் பதிவு செய்யுங்கள். எச்சரிக்கை அறிகுறிகள் இருந்தால் இனோமெட் உங்கள் மருத்துவருக்குத் தெரிவிக்கும்.',
-    hi: 'अपनी तबीयत दर्ज करें। चेतावनी संकेत मिलने पर इनोमेड आपके डॉक्टर को सूचित करता है।',
+    en: 'Track how you feel. MediBridge checks each entry for warning signs and alerts your doctor when it needs attention.',
+    ta: 'உங்கள் உடல்நிலையைப் பதிவு செய்யுங்கள். எச்சரிக்கை அறிகுறிகள் இருந்தால் மெடிபிரிட்ஜ் உங்கள் மருத்துவருக்குத் தெரிவிக்கும்.',
+    hi: 'अपनी तबीयत दर्ज करें। चेतावनी संकेत मिलने पर मेडीब्रिज आपके डॉक्टर को सूचित करता है।',
   },
   level_routine: { en: 'Routine', ta: 'சாதாரணம்', hi: 'सामान्य' },
   level_attention: { en: 'Needs attention', ta: 'கவனம் தேவை', hi: 'ध्यान ज़रूरी' },
@@ -111,6 +111,7 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
   sideEffects: { en: 'Possible side effects', ta: 'சாத்தியமான பக்கவிளைவுகள்', hi: 'संभावित दुष्प्रभाव' },
   precautions: { en: 'Precautions', ta: 'முன்னெச்சரிக்கைகள்', hi: 'सावधानियाँ' },
   daysLeft: { en: 'days left', ta: 'நாட்கள் மீதம்', hi: 'दिन बाकी' },
+  lastDay: { en: 'Last day', ta: 'கடைசி நாள்', hi: 'आखिरी दिन' },
   adherence7d: { en: '7-day adherence', ta: '7 நாள் கடைப்பிடிப்பு', hi: '7-दिन पालन' },
   noActiveMeds: { en: 'No active doctor-signed medicines today.', ta: 'இன்று செயலில் உள்ள மருந்துகள் இல்லை.', hi: 'आज कोई सक्रिय दवा नहीं।' },
   doseTimes: { en: 'Dose times', ta: 'மருந்து நேரங்கள்', hi: 'खुराक का समय' },
@@ -149,9 +150,9 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
 const TRANSLATIONS: Record<string, Entry> = { ...CORE_TRANSLATIONS, ...SCREEN_STRINGS };
 
 const CHAT_SUGGESTIONS: Record<Language, string[]> = {
-  en: ['How do I prevent a common cold?', 'What are my current medicines?', 'When is my next appointment?', 'How can I avoid dengue?'],
-  ta: ['சளியை எப்படித் தடுப்பது?', 'என் மருந்துகள் என்ன?', 'என் நியமனம் எப்போது?', 'டெங்குவை எப்படித் தவிர்ப்பது?'],
-  hi: ['सर्दी-जुकाम से कैसे बचें?', 'मेरी दवा क्या है?', 'मेरा अपॉइंटमेंट कब है?', 'डेंगू से कैसे बचें?'],
+  en: ['What medicine should I take now?', 'How consistent have I been?', 'Who is my doctor?', 'When is my next appointment?', 'How can I avoid dengue?'],
+  ta: ['இப்போது என்ன மருந்து எடுக்க வேண்டும்?', 'நான் எவ்வளவு சீராக மருந்து எடுத்தேன்?', 'என் மருத்துவர் யார்?', 'என் அடுத்த நியமனம் எப்போது?', 'டெங்குவை எப்படித் தவிர்ப்பது?'],
+  hi: ['अभी कौन सी दवा लेनी है?', 'मैं दवा कितनी नियमित ले रहा हूँ?', 'मेरे डॉक्टर कौन हैं?', 'मेरा अगला अपॉइंटमेंट कब है?', 'डेंगू से कैसे बचें?'],
 };
 
 interface AccessibilityContextValue {

@@ -3,8 +3,36 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background:
+      radial-gradient(1100px 520px at 100% -8%, rgba(63, 134, 163, 0.07), transparent 60%),
+      radial-gradient(900px 480px at -10% 110%, rgba(77, 142, 124, 0.05), transparent 60%),
+      #f5f7f8;
+    background-attachment: fixed;
+    color: #1b2129;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  h1, h2, h3 {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: #c3dde8;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c5ccd4 transparent;
+  }
+
   :focus-visible {
-    outline: 3px solid #4f5bc4;
+    outline: 2px solid #2d6d89;
     outline-offset: 2px;
   }
 
@@ -60,16 +88,16 @@
   padding: 0.05em 0.18em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  color: #171930;
+  color: #1b2129;
 }
-.heard-amber { background: #fcdd85; }
-.heard-teal { background: #b2dcc2; }
-.heard-sky { background: #c5caf1; }
-.heard-rose { background: #f4bcca; }
+.heard-amber { background: #f6dc94; }
+.heard-teal { background: #c3ded5; }
+.heard-sky { background: #c3dde8; }
+.heard-rose { background: #ebc8c8; }
 
 @keyframes mic-pulse {
-  0% { box-shadow: 0 0 0 0 rgb(176 36 73 / 0.45); }
-  100% { box-shadow: 0 0 0 1.1rem rgb(176 36 73 / 0); }
+  0% { box-shadow: 0 0 0 0 rgb(152 68 68 / 0.45); }
+  100% { box-shadow: 0 0 0 1.1rem rgb(152 68 68 / 0); }
 }
 .mic-live {
   animation: mic-pulse 1.2s ease-out infinite;

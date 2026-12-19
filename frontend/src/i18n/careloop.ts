@@ -260,14 +260,14 @@ export const careLoopStrings: Dictionary = {
   // Landing page
   cl_l_title: { en: 'The doctor explained it. Did the patient understand it?', ta: 'மருத்துவர் விளக்கினார். நோயாளிக்குப் புரிந்ததா?', hi: 'डॉक्टर ने समझा दिया। क्या मरीज़ समझा?' },
   cl_l_sub: {
-    en: 'InoMed asks patients to say it back, in Tamil, Hindi or English. It catches the misunderstanding, the home remedy and the side effect between two visits, and tells the doctor whom to call first.',
+    en: 'MediBridge asks patients to say it back, in Tamil, Hindi or English. It catches the misunderstanding, the home remedy and the side effect between two visits, and tells the doctor whom to call first.',
     ta: 'மருத்துவர் சொன்னதை தமிழ், இந்தி அல்லது ஆங்கிலத்தில் திருப்பிச் சொல்லும்படி இனோமெட் கேட்கிறது. இரண்டு சந்திப்புகளுக்கு இடையே தவறான புரிதல், வீட்டு வைத்தியம், பக்க விளைவு ஆகியவற்றைக் கண்டுபிடித்து, யாரை முதலில் அழைக்க வேண்டும் என்று மருத்துவருக்குச் சொல்கிறது.',
     hi: 'इनोमेड मरीज़ से कहता है कि वह डॉक्टर की बात हिन्दी, तमिल या अंग्रेज़ी में दोहराए। दो मुलाक़ातों के बीच यह ग़लतफ़हमी, घरेलू नुस्खे और दुष्प्रभाव पकड़ता है और डॉक्टर को बताता है कि पहले किसे कॉल करना है।',
   },
   cl_l_as_patient: { en: 'Open as a patient', ta: 'நோயாளியாகத் திற', hi: 'मरीज़ के रूप में खोलें' },
   cl_l_as_doctor: { en: 'Open as a doctor', ta: 'மருத்துவராகத் திற', hi: 'डॉक्टर के रूप में खोलें' },
   cl_l_demo_note: { en: 'Demo accounts with invented patients. No sign-up.', ta: 'கற்பனை நோயாளிகளுடன் டெமோ கணக்குகள். பதிவு தேவையில்லை.', hi: 'काल्पनिक मरीज़ों वाले डेमो खाते। साइन-अप नहीं चाहिए।' },
-  cl_l_demo_failed: { en: 'The demo could not open. Is the backend running?', ta: 'டெமோவைத் திறக்க முடியவில்லை. பின்தளம் இயங்குகிறதா?', hi: 'डेमो नहीं खुला। क्या बैकएंड चल रहा है?' },
+  cl_l_demo_failed: { en: 'The demo could not open. Is the backend running, and were the demo accounts added with python -m app.seed?', ta: 'டெமோவைத் திறக்க முடியவில்லை. பின்தளம் இயங்குகிறதா? python -m app.seed மூலம் டெமோ கணக்குகள் சேர்க்கப்பட்டனவா?', hi: 'डेमो नहीं खुला। क्या बैकएंड चल रहा है, और क्या python -m app.seed से डेमो खाते जोड़े गए?' },
   cl_l_rx: { en: 'Once a day, morning, after food, for 30 days', ta: 'ஒரு நாளைக்கு ஒரு முறை, காலை, சாப்பிட்ட பிறகு, 30 நாட்கள்', hi: 'दिन में एक बार, सुबह, खाने के बाद, 30 दिन' },
   cl_l_try: { en: 'You are the patient. How will you take it?', ta: 'நீங்கள்தான் நோயாளி. எப்படி எடுப்பீர்கள்?', hi: 'आप मरीज़ हैं। इसे कैसे लेंगे?' },
   cl_l_ex1: { en: 'At night before food, and I stop when I feel better', ta: 'ராத்திரி சாப்பிடுவதற்கு முன், சரியானதும் நிறுத்திடுவேன்', hi: 'रात को खाने से पहले, ठीक लगने पर बंद कर दूँगा' },

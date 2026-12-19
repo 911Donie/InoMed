@@ -72,9 +72,9 @@ export const patientStrings: Dictionary = {
   // Printed prescription
   pt_print_rx_title: { en: 'Prescription v{version}', ta: 'மருந்துச்சீட்டு v{version}', hi: 'पर्चा v{version}' },
   pt_print_rx_heading: {
-    en: 'InoMed — Digital Prescription',
-    ta: 'InoMed — டிஜிட்டல் மருந்துச்சீட்டு',
-    hi: 'InoMed — डिजिटल पर्चा',
+    en: 'MediBridge — Digital Prescription',
+    ta: 'MediBridge — டிஜிட்டல் மருந்துச்சீட்டு',
+    hi: 'MediBridge — डिजिटल पर्चा',
   },
   pt_patient: { en: 'Patient', ta: 'நோயாளி', hi: 'मरीज़' },
   pt_prescriber: { en: 'Prescriber', ta: 'பரிந்துரைத்தவர்', hi: 'पर्चा लिखने वाले' },
@@ -278,6 +278,13 @@ export const patientStrings: Dictionary = {
 
   // Assistant side panel
   pt_early_risk: { en: 'Early Risk Indicators', ta: 'ஆரம்ப அபாயக் குறிகள்', hi: 'शुरुआती जोखिम संकेत' },
+  pt_no_reminders: { en: 'No reminders right now', ta: 'இப்போது நினைவூட்டல்கள் இல்லை', hi: 'अभी कोई रिमाइंडर नहीं' },
+  pt_no_risk: { en: 'Nothing flagged right now', ta: 'இப்போது எதுவும் குறிக்கப்படவில்லை', hi: 'अभी कुछ भी चिह्नित नहीं' },
+  pt_no_risk_body: {
+    en: 'Readings and lab values from your record appear here when they need attention.',
+    ta: 'கவனம் தேவைப்படும் அளவீடுகள் மற்றும் பரிசோதனை மதிப்புகள் இங்கே தோன்றும்.',
+    hi: 'ध्यान देने लायक माप और लैब मान यहाँ दिखेंगे।',
+  },
   pt_next_step: { en: 'Next step', ta: 'அடுத்த படி', hi: 'अगला कदम' },
 
   // Consent & access log

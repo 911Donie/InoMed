@@ -3,7 +3,7 @@ import { Dictionary } from './types';
 /** Layout screen strings. Keys are prefixed to avoid clashes with other screens. */
 export const layoutStrings: Dictionary = {
   // App.tsx loading states
-  ly_loading_app: { en: 'Loading InoMed...', ta: 'இனோமெட் ஏற்றப்படுகிறது...', hi: 'इनोमेड लोड हो रहा है...' },
+  ly_loading_app: { en: 'Loading MediBridge...', ta: 'மெடிபிரிட்ஜ் ஏற்றப்படுகிறது...', hi: 'मेडीब्रिज लोड हो रहा है...' },
   ly_loading: { en: 'Loading...', ta: 'ஏற்றப்படுகிறது...', hi: 'लोड हो रहा है...' },
 
   // PortalLayout

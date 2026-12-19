@@ -73,6 +73,36 @@ def get_ai_patient_summary(
     }
 
 
+@router.get("/ai/patients/{patient_id}/report-review")
+def get_report_review(
+    patient_id: uuid.UUID,
+    request: Request,
+    doctor: Doctor = Depends(require_verified_doctor),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The patient's uploaded reports with values read from them, what the patient is facing, and condition overviews."""
+    from app.ai.reports import build_report_review
+
+    patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=False)
+    review = build_report_review(db, patient, user=user, doctor_id=doctor.id)
+    log_audit_event(
+        db,
+        actor_user_id=user.id,
+        actor_role=user.role,
+        patient_id=patient.id,
+        event_type="ai_report_review",
+        resource_type="patient",
+        resource_id=patient.id,
+        action="generate_report_review",
+        outcome="success",
+        ip_address=get_client_ip(request),
+        metadata={"documents": len(review["documents"]), "provider": review["provider"]},
+    )
+    db.commit()
+    return review
+
+
 @router.post("/ai/summaries/{summary_id}/review")
 def mark_ai_summary_reviewed(
     summary_id: uuid.UUID,
@@ -117,7 +147,15 @@ def query_ai_assistant(
     elif user.role == UserRole.PATIENT.value:
         patient = db.query(Patient).filter(Patient.user_id == user.id).first()
 
-    answer = answer_healthcare_assistant(db, question=payload.question, language=payload.language, user=user, patient=patient)
+    answer = answer_healthcare_assistant(
+        db,
+        question=payload.question,
+        language=payload.language,
+        user=user,
+        patient=patient,
+        history=[t.model_dump() for t in payload.history],
+        tz_offset_minutes=payload.tz_offset_minutes,
+    )
     db.commit()  # keeps the AI usage row, if an engine was asked
     return answer
 

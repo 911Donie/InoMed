@@ -1,41 +1,117 @@
 /** @type {import('tailwindcss').Config} */
-// The palette keeps Tailwind's names so every screen inherits it:
-// sky = indigo dye, teal and emerald = neem leaf, amber = turmeric, rose = hibiscus, slate = ink with a violet tint.
-const leaf = {
-  50: '#eff8f2', 100: '#d8eee0', 200: '#b2dcc2', 300: '#82c49c', 400: '#4fa574', 500: '#2f8a59',
-  600: '#257549', 700: '#1f6440', 800: '#1a5035', 900: '#14402b', 950: '#0a2418',
-};
 
+// MediBridge clinical palette.
+// The app's components use Tailwind's default colour families (sky, teal, rose, amber,
+// emerald, slate). Re-tuning those families here gives the whole portal a calm,
+// hospital-style look without touching every class name: muted clinical blue as the
+// primary, sage teal as the secondary, and desaturated status colours that still meet
+// WCAG AA contrast at the 700/800 shades used for text.
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Anek Latin Variable"', '"Anek Tamil Variable"', '"Anek Devanagari Variable"', 'system-ui', 'sans-serif'],
-      },
-      fontSize: {
-        xs: ['0.8125rem', { lineHeight: '1.2rem' }],
-        sm: ['0.9375rem', { lineHeight: '1.4rem' }],
+        // Inter has no Tamil or Devanagari letters; the Anek fonts supply them
+        sans: ['Inter', '"Anek Tamil Variable"', '"Anek Devanagari Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', '"Anek Tamil Variable"', '"Anek Devanagari Variable"', 'system-ui', 'sans-serif'],
       },
       colors: {
+        // Primary: clinical blue
         sky: {
-          50: '#f1f2fc', 100: '#e1e4f8', 200: '#c5caf1', 300: '#a0a8e6', 400: '#747fd6', 500: '#4f5bc4',
-          600: '#3d47aa', 700: '#30388c', 800: '#272d70', 900: '#1e2254', 950: '#13163a',
+          50: '#f1f7fa',
+          100: '#e1eef4',
+          200: '#c3dde8',
+          300: '#97c3d6',
+          400: '#62a2bd',
+          500: '#3f86a3',
+          600: '#2d6d89',
+          700: '#255a72',
+          800: '#1f4a5e',
+          900: '#1a3d4d',
         },
-        teal: leaf,
-        emerald: leaf,
-        amber: {
-          50: '#fff8e5', 100: '#feedbd', 200: '#fcdd85', 300: '#f9c846', 400: '#f3b115', 500: '#d99500',
-          600: '#b37800', 700: '#8a5c00', 800: '#6b4700', 900: '#4d3300', 950: '#2e1f00',
+        // Secondary: sage teal
+        teal: {
+          50: '#f2f8f6',
+          100: '#e0efea',
+          200: '#c3ded5',
+          300: '#9cc7b9',
+          400: '#6eaa98',
+          500: '#4d8e7c',
+          600: '#3b7464',
+          700: '#315f53',
+          800: '#294d44',
+          900: '#223f38',
         },
+        // Status: muted clinical red
         rose: {
-          50: '#fdf1f4', 100: '#fadfe6', 200: '#f4bcca', 300: '#eb90a6', 400: '#dc5c7c', 500: '#c93a60',
-          600: '#b02449', 700: '#8f1a3a', 800: '#73162f', 900: '#571125', 950: '#330814',
+          50: '#fbf4f4',
+          100: '#f5e3e3',
+          200: '#ebc8c8',
+          300: '#dca2a2',
+          400: '#c77777',
+          500: '#b05757',
+          600: '#984444',
+          700: '#7f3737',
+          800: '#672e2e',
+          900: '#552828',
         },
+        // Status: muted ochre
+        amber: {
+          50: '#fbf8ef',
+          100: '#f4ebd3',
+          200: '#e8d6aa',
+          300: '#d8ba76',
+          400: '#c69d4c',
+          500: '#ad8235',
+          600: '#8f682a',
+          700: '#735325',
+          800: '#5f4522',
+          900: '#4f3920',
+        },
+        // Status: muted green
+        emerald: {
+          50: '#f1f7f2',
+          100: '#dfeee2',
+          200: '#c0dcc6',
+          300: '#97c3a1',
+          400: '#6ca67a',
+          500: '#4f8a5e',
+          600: '#3e704b',
+          700: '#345b3f',
+          800: '#2c4a35',
+          900: '#253d2d',
+        },
+        // Neutrals: cool clinical grey
         slate: {
-          50: '#f7f7fb', 100: '#eeeef5', 200: '#dfe0ea', 300: '#c4c6d6', 400: '#8b8ea6', 500: '#666982',
-          600: '#4e516a', 700: '#3a3d54', 800: '#262940', 900: '#171930', 950: '#0d0f20',
+          50: '#f5f7f8',
+          100: '#eceff2',
+          200: '#dde2e7',
+          300: '#c5ccd4',
+          400: '#98a2ae',
+          500: '#6b7684',
+          600: '#525c69',
+          700: '#3d4652',
+          800: '#2a313b',
+          900: '#1b2129',
         },
+      },
+      borderRadius: {
+        lg: '0.5rem',
+        xl: '0.75rem',
+        '2xl': '1rem',
+      },
+      boxShadow: {
+        sm: '0 1px 2px rgba(16, 24, 40, 0.04)',
+        DEFAULT: '0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.03)',
+        md: '0 4px 14px -4px rgba(16, 24, 40, 0.08)',
+        lg: '0 14px 32px -10px rgba(16, 24, 40, 0.14)',
+        ring: '0 0 0 1px rgba(16, 24, 40, 0.04), 0 1px 2px rgba(16, 24, 40, 0.04)',
+      },
+      keyframes: {
+        'fade-up': { from: { opacity: '0', transform: 'translateY(4px)' }, to: { opacity: '1', transform: 'none' } },
+      },
+      animation: {
+        'fade-up': 'fade-up 0.25s ease-out both',
       },
     },
   },

@@ -284,3 +284,41 @@ def test_simulated_patient_uses_ai_but_rules_decide_what_was_covered(client, ven
     assert r["topics"]["food"] == "wrong" and r["topics"]["timing"] == "covered" and r["topics"]["missed_dose"] == "missing"
     sent = json.dumps(vendor.requests[0]["body"], ensure_ascii=False)
     assert "Lakshmi" not in sent and "DEMO-UC" not in sent
+
+
+def test_assistant_gets_the_notes_and_the_question_but_not_the_record(client, vendor, engine_on):
+    h = auth_headers(client, "patient.demo@unifiedcare.example")
+    vendor.answer = {"answered": True, "reply": "Rest and drink water.", "used_sources": [1]}
+    body = {"question": "What helps with a headache?", "language": "en", "history": [
+        {"role": "user", "text": "I slept badly"}, {"role": "bot", "text": "Your medicine is Amlodipine 5 mg"},
+    ]}
+    r = client.post(f"{API}/ai/assistant", json=body, headers=h).json()
+    assert r["reply"].startswith("Rest and drink water.") and r["engine"] == "OpenAI"
+    sent = json.dumps(vendor.requests[-1]["body"])
+    assert "slept badly" in sent and "headache" in sent.lower()
+    assert "Amlodipine" not in sent and "Penicillin" not in sent
+    assert "personal_note" not in r and "general_text" not in r
+
+
+def test_report_summary_needs_consent_and_may_not_invent_numbers(client, vendor, engine_on, db_session):
+    doctor = auth_headers(client, "doctor.verified@unifiedcare.example")
+    patient = db_session.query(Patient).join(User, Patient.user_id == User.id).filter(User.email == "patient.demo@unifiedcare.example").one()
+    url = f"{API}/ai/patients/{patient.id}/report-review"
+
+    vendor.answer = {"summary": "The patient needs a blood pressure review."}
+    good = client.get(url, headers=doctor).json()
+    assert good["provider"] == "llm" and good["issue_summary"] == "The patient needs a blood pressure review."
+    assert patient.medical_record_number not in json.dumps(vendor.requests[-1]["body"])
+
+    vendor.answer = {"summary": "Creatinine is 98765."}
+    assert client.get(url, headers=doctor).json()["provider"] == "rule_based"
+
+    choice = db_session.get(PatientAIChoice, patient.id)
+    choice.allowed = False
+    db_session.commit()
+    try:
+        vendor.requests.clear()
+        assert client.get(url, headers=doctor).json()["provider"] == "rule_based" and vendor.requests == []
+    finally:
+        choice.allowed = True
+        db_session.commit()

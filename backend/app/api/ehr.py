@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -6,6 +6,7 @@ from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session
 
 from app.care.remedies import check_new_medicine
+from app.api.features import derive_slots
 from app.database.session import get_db
 from app.models.clinical import (
     Allergy,
@@ -22,6 +23,7 @@ from app.models.clinical import (
     Vaccination,
     VitalMeasurement,
 )
+from app.models.features import MedicationDoseLog
 from app.models.enums import PrescriptionStatus, RecordStatus, RelationshipStatus, UserRole
 from app.models.organization import Doctor, HospitalAdmission, Patient
 from app.models.relationship import DoctorPatientRelationship
@@ -736,8 +738,9 @@ def amend_prescription(
         consultation_id=original.consultation_id,
         version_number=new_version,
         status=PrescriptionStatus.ACTIVE.value,
-        diagnosis_reference=payload.diagnosis_reference or original.diagnosis_reference,
-        instructions=payload.instructions or original.instructions,
+        # None keeps the previous value; an empty string clears it (the editor always sends both)
+        diagnosis_reference=(payload.diagnosis_reference.strip() or None) if payload.diagnosis_reference is not None else original.diagnosis_reference,
+        instructions=(payload.instructions.strip() or None) if payload.instructions is not None else original.instructions,
         amendment_reason=payload.amendment_reason,
         valid_until=payload.valid_until or original.valid_until,
         digital_signature_status="clinician_signed",
@@ -747,8 +750,28 @@ def amend_prescription(
     db.add(amended_rx)
     db.flush()
 
-    for item in payload.items:
-        db.add(PrescriptionItem(prescription_id=amended_rx.id, **item.model_dump()))
+    new_items = [PrescriptionItem(prescription_id=amended_rx.id, **item.model_dump()) for item in payload.items]
+    db.add_all(new_items)
+    db.flush()
+
+    # Doses the patient already ticked from today onwards stay ticked on the edited prescription
+    # when the same medicine is still prescribed (the new version starts today).
+    by_name = {}
+    for it in new_items:
+        by_name.setdefault(it.medication_name.strip().lower(), it)
+    edit_day = (datetime.now(timezone.utc) - timedelta(minutes=payload.tz_offset_minutes)).date()
+    for old in original.items:
+        target = by_name.get(old.medication_name.strip().lower())
+        if not target:
+            continue
+        allowed = set(derive_slots(target.frequency, target.timing_slots))
+        for log in db.query(MedicationDoseLog).filter(
+            MedicationDoseLog.prescription_item_id == old.id, MedicationDoseLog.dose_date >= edit_day
+        ):
+            if log.slot in allowed:
+                log.prescription_item_id = target.id
+            else:
+                db.delete(log)
 
     log_audit_event(
         db,

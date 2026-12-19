@@ -40,7 +40,7 @@ const GuideCard: React.FC<{ guide: PreventionGuide; doctorMode: boolean; onChang
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold text-slate-900">{pick(guide.disease_name)}</h3>
+            <h3 className="text-base font-semibold text-slate-900">{pick(guide.disease_name)}</h3>
             <Badge tone="blue">{t(`cat_${guide.category}`)}</Badge>
             {guide.status === 'approved' ? (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
@@ -65,7 +65,7 @@ const GuideCard: React.FC<{ guide: PreventionGuide; doctorMode: boolean; onChang
       {open && (
         <div className="mt-3 grid gap-4 md:grid-cols-5">
           <div className="md:col-span-3">
-            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-teal-700">{t('howToPrevent')}</p>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-teal-700">{t('howToPrevent')}</p>
             <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-800">
               {steps.map((s, i) => (
                 <li key={i}>{s}</li>
@@ -74,7 +74,7 @@ const GuideCard: React.FC<{ guide: PreventionGuide; doctorMode: boolean; onChang
           </div>
           {warn.length > 0 && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 md:col-span-2">
-              <p className="mb-1.5 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-rose-700">
+              <p className="mb-1.5 inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-rose-700">
                 <AlertTriangle className="h-3.5 w-3.5" /> {t('warningSigns')}
               </p>
               <ul className="list-disc space-y-1 pl-4 text-sm text-rose-900">
@@ -136,7 +136,7 @@ const NewGuideForm: React.FC<{ onDone: (msg: string) => void }> = ({ onDone }) =
 
   return (
     <Card className="border-sky-200">
-      <h3 className="mb-1 text-sm font-bold text-slate-900">{t('ft_authorGuide')}</h3>
+      <h3 className="mb-1 text-sm font-semibold text-slate-900">{t('ft_authorGuide')}</h3>
       <p className="mb-3 text-xs text-slate-500">{t('ft_authorGuideIntro')}</p>
       <form
         className="grid gap-3 md:grid-cols-2"
@@ -241,7 +241,7 @@ export const PreventionLibrary: React.FC<{ doctorMode?: boolean }> = ({ doctorMo
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">{doctorMode ? t('preventionReview') : t('preventionLibrary')}</h1>
+          <h1 className="text-xl font-semibold text-slate-900">{doctorMode ? t('preventionReview') : t('preventionLibrary')}</h1>
           <p className="text-sm text-slate-600">{t('preventionIntro')}</p>
         </div>
         {doctorMode && (
@@ -307,7 +307,7 @@ export const PreventionLibrary: React.FC<{ doctorMode?: boolean }> = ({ doctorMo
                   aria-pressed={statusFilter === s}
                   onClick={() => setStatusFilter(s)}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                    statusFilter === s ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700'
+                    statusFilter === s ? 'border-sky-700 bg-sky-700 text-white' : 'border-slate-200 text-slate-700'
                   }`}
                 >
                   {guideStatus(t, s)} ({counts[s]})

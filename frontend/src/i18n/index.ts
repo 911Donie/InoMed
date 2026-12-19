@@ -8,6 +8,8 @@ import { featuresStrings } from './features';
 import { patientStrings } from './patient';
 import { careLoopStrings } from './careloop';
 import { rehearsalStrings } from './rehearsal';
+import { careStrings } from './care';
+import { scheduleStrings } from './schedule';
 
 export type { Dictionary, Entry } from './types';
 
@@ -21,4 +23,6 @@ export const SCREEN_STRINGS: Dictionary = {
   ...featuresStrings,
   ...careLoopStrings,
   ...rehearsalStrings,
+  ...careStrings,
+  ...scheduleStrings,
 };

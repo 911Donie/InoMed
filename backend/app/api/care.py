@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -160,20 +161,7 @@ def list_my_assigned_patients(
     ]
 
 
-@router.put("/doctors/me/availability")
-def update_doctor_availability(
-    payload: DoctorAvailabilityUpdate,
-    doctor: Doctor = Depends(require_verified_doctor),
-    db: Session = Depends(get_db),
-):
-    doctor.availability_schedule = payload.availability_schedule
-    doctor.teleconsultation_enabled = payload.teleconsultation_enabled
-    db.commit()
-    return {
-        "doctor_id": str(doctor.id),
-        "availability_schedule": doctor.availability_schedule,
-        "teleconsultation_enabled": doctor.teleconsultation_enabled,
-    }
+# Working hours, the day schedule and the calendar live in app/api/scheduling.py
 
 
 # ---------------- APPOINTMENTS ----------------
@@ -250,6 +238,11 @@ def book_appointment(
         patient = db.query(Patient).filter(Patient.user_id == user.id).first()
         if not patient:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient profile not found.")
+        # Patients ask for a time and the doctor accepts or declines it (POST /appointment-requests)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Pick a free slot in your doctor's schedule and send a request; your doctor confirms it.",
+        )
     elif user.role == UserRole.DOCTOR.value:
         caller_doc = require_verified_doctor(request, user=user, db=db)
         if not payload.patient_id:
@@ -261,6 +254,25 @@ def book_appointment(
 
     if payload.scheduled_end <= payload.scheduled_start:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Appointment end time must be after start time.")
+
+    if user.role == UserRole.PATIENT.value:
+        start_utc = payload.scheduled_start if payload.scheduled_start.tzinfo else payload.scheduled_start.replace(tzinfo=timezone.utc)
+        end_utc = payload.scheduled_end if payload.scheduled_end.tzinfo else payload.scheduled_end.replace(tzinfo=timezone.utc)
+        conflict = (
+            db.query(Appointment)
+            .filter(
+                Appointment.doctor_id == doctor.id,
+                Appointment.status == AppointmentStatus.SCHEDULED.value,
+                Appointment.scheduled_start < end_utc,
+                Appointment.scheduled_end > start_utc,
+            )
+            .first()
+        )
+        if conflict:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This time slot is already booked. Please choose another available time.",
+            )
 
     tele_link, meeting_provider = None, None
     if payload.appointment_type == "teleconsultation":
@@ -358,6 +370,31 @@ def update_appointment(
     if not ((patient and patient.user_id == user.id) or (doctor and doctor.user_id == user.id)):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorised to modify this appointment.")
 
+    is_doctor = bool(doctor and doctor.user_id == user.id)
+    if not is_doctor:
+        # Patients can cancel; a new time goes through a request the doctor accepts (POST /appointment-requests)
+        if payload.scheduled_start or payload.scheduled_end or (payload.status and payload.status != "cancelled") or payload.teleconsultation_link is not None:
+            if payload.teleconsultation_link is not None:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the consulting doctor can set the meeting link.")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Ask your doctor for a new time from the Appointments page.")
+    if (payload.scheduled_start or payload.scheduled_end) and appt.status == AppointmentStatus.SCHEDULED.value:
+        new_start = payload.scheduled_start or appt.scheduled_start
+        new_end = payload.scheduled_end or appt.scheduled_end
+        def _utc(dt: datetime) -> datetime:
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        clash = (
+            db.query(Appointment)
+            .filter(
+                Appointment.doctor_id == appt.doctor_id,
+                Appointment.id != appt.id,
+                Appointment.status == AppointmentStatus.SCHEDULED.value,
+                Appointment.scheduled_start < _utc(new_end),
+                Appointment.scheduled_end > _utc(new_start),
+            )
+            .first()
+        )
+        if clash:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Another visit is already booked at that time.")
     if payload.scheduled_start:
         appt.scheduled_start = payload.scheduled_start
     if payload.scheduled_end:

@@ -74,6 +74,7 @@ export const authStrings: Dictionary = {
   au_address: { en: 'Address', ta: 'முகவரி', hi: 'पता' },
   au_city: { en: 'City', ta: 'நகரம்', hi: 'शहर' },
   au_state: { en: 'State', ta: 'மாநிலம்', hi: 'राज्य' },
+  au_hospital_phone: { en: 'Hospital Phone', ta: 'மருத்துவமனை தொலைபேசி', hi: 'अस्पताल फ़ोन' },
   au_create_account: { en: 'Create Account', ta: 'கணக்கை உருவாக்கு', hi: 'खाता बनाएँ' },
 
   // Password reset
@@ -87,19 +88,63 @@ export const authStrings: Dictionary = {
   au_new_password: { en: 'New Password', ta: 'புதிய கடவுச்சொல்', hi: 'नया पासवर्ड' },
   au_confirm_reset: { en: 'Confirm Password Reset', ta: 'கடவுச்சொல் மீட்டமைப்பை உறுதிசெய்', hi: 'पासवर्ड रीसेट की पुष्टि करें' },
 
-  // Demo accounts panel
-  au_demo_title: { en: 'Synthetic Demo Accounts', ta: 'மாதிரி டெமோ கணக்குகள்', hi: 'नमूना डेमो खाते' },
-  au_demo_only: { en: 'DEMO ONLY', ta: 'டெமோ மட்டும்', hi: 'केवल डेमो' },
-  au_demo_intro: {
-    en: 'Select any synthetic account below to explore role-isolated portals (password auto-filled for demonstration:',
-    ta: 'ஒவ்வொரு பங்கிற்குமான தனித் தளத்தைப் பார்க்க, கீழே உள்ள ஏதேனும் ஒரு மாதிரிக் கணக்கைத் தேர்ந்தெடுக்கவும் (டெமோவுக்காகக் கடவுச்சொல் தானாக நிரப்பப்படும்:',
-    hi: 'हर भूमिका का अलग पोर्टल देखने के लिए नीचे कोई भी नमूना खाता चुनें (डेमो के लिए पासवर्ड अपने-आप भर जाएगा:',
+  // Initial admin setup & getting started panel
+  au_admin_setup_title: { en: 'Website Admin Setup', ta: 'இணையதள நிர்வாகி அமைப்பு', hi: 'वेबसाइट एडमिन सेटअप' },
+  au_admin_setup_badge: { en: 'FIRST RUN', ta: 'முதல் முறை', hi: 'पहली बार' },
+  au_admin_setup_desc: {
+    en: 'No administrator account exists yet. Create the website admin first to review and approve registered doctors and hospitals.',
+    ta: 'இன்னும் நிர்வாகி கணக்கு இல்லை. பதிவுசெய்யப்பட்ட மருத்துவர்கள் மற்றும் மருத்துவமனைகளை அங்கீகரிக்க முதலில் நிர்வாகி கணக்கை உருவாக்கவும்.',
+    hi: 'अभी कोई एडमिन खाता नहीं है। पंजीकृत डॉक्टरों और अस्पतालों को मंज़ूरी देने के लिए पहले वेबसाइट एडमिन खाता बनाएँ।',
   },
-  au_demo_patient: { en: 'Patient (DEMO)', ta: 'நோயாளி (டெமோ)', hi: 'मरीज़ (डेमो)' },
-  au_demo_doctor_verified: { en: 'Verified Doctor (DEMO)', ta: 'சரிபார்க்கப்பட்ட மருத்துவர் (டெமோ)', hi: 'सत्यापित डॉक्टर (डेमो)' },
-  au_demo_doctor_unverified: { en: 'Unverified Doctor (DEMO)', ta: 'சரிபார்க்கப்படாத மருத்துவர் (டெமோ)', hi: 'असत्यापित डॉक्टर (डेमो)' },
-  au_demo_hospital_admin: { en: 'Hospital Admin (DEMO)', ta: 'மருத்துவமனை நிர்வாகி (டெமோ)', hi: 'अस्पताल एडमिन (डेमो)' },
-  au_demo_system_admin: { en: 'System Admin (DEMO)', ta: 'சிஸ்டம் நிர்வாகி (டெமோ)', hi: 'सिस्टम एडमिन (डेमो)' },
+  au_admin_setup_btn: { en: 'Create Admin Account', ta: 'நிர்வாகி கணக்கை உருவாக்கு', hi: 'एडमिन खाता बनाएँ' },
+  au_admin_created: {
+    en: 'Website administrator created. Sign in to review doctor and hospital registrations.',
+    ta: 'இணையதள நிர்வாகி உருவாக்கப்பட்டார். மருத்துவர் மற்றும் மருத்துவமனைப் பதிவுகளை அங்கீகரிக்க உள்நுழையவும்.',
+    hi: 'वेबसाइट एडमिन बन गया। डॉक्टर और अस्पताल पंजीकरण की समीक्षा के लिए साइन इन करें।',
+  },
+  au_get_started_title: { en: 'How MediBridge Starts', ta: 'மெடிபிரிட்ஜ் தொடங்கும் முறை', hi: 'मेडीब्रिज की शुरुआत कैसे होती है' },
+  au_get_started_1: {
+    en: 'Doctors & hospitals register and await approval from the website admin.',
+    ta: 'மருத்துவர்கள் & மருத்துவமனைகள் பதிவு செய்து நிர்வாகியின் அங்கீகாரத்திற்காகக் காத்திருப்பார்கள்.',
+    hi: 'डॉक्टर और अस्पताल पंजीकरण करते हैं और वेबसाइट एडमिन की मंज़ूरी की प्रतीक्षा करते हैं।',
+  },
+  au_get_started_2: {
+    en: 'Once approved, doctors appear in the verified directory for patients.',
+    ta: 'அங்கீகரிக்கப்பட்டதும், நோயாளிகள் பார்க்கும் பட்டியலில் மருத்துவர்கள் இடம்பெறுவார்கள்.',
+    hi: 'मंज़ूरी मिलते ही डॉक्टर मरीज़ों की सत्यापित सूची में दिखने लगते हैं।',
+  },
+  au_get_started_3: {
+    en: 'Patients register, book their first consultation, and build their EHR together.',
+    ta: 'நோயாளிகள் பதிவு செய்து, முதல் ஆலோசனையை முன்பதிவு செய்து, மருத்துவப் பதிவைத் தொடங்கலாம்.',
+    hi: 'मरीज़ पंजीकरण करके पहला परामर्श बुक करते हैं और साथ मिलकर अपना स्वास्थ्य रिकॉर्ड शुरू करते हैं।',
+  },
+  au_no_verified_doctors: {
+    en: 'No verified doctors are available yet. A doctor must register and be approved by the website admin first.',
+    ta: 'இன்னும் அங்கீகரிக்கப்பட்ட மருத்துவர்கள் இல்லை. முதலில் மருத்துவர் பதிவு செய்து நிர்வாகி அங்கீகரிக்க வேண்டும்.',
+    hi: 'अभी कोई सत्यापित डॉक्टर उपलब्ध नहीं है। पहले डॉक्टर को पंजीकरण कर वेबसाइट एडमिन से मंज़ूरी लेनी होगी।',
+  },
+  au_no_patients_yet: {
+    en: 'No assigned patients yet. Patients appear here once they book an appointment with you or grant consent.',
+    ta: 'இன்னும் ஒதுக்கப்பட்ட நோயாளிகள் இல்லை. நோயாளி முன்பதிவு செய்தாலோ சம்மதம் அளித்தாலோ இங்கே தோன்றுவார்.',
+    hi: 'अभी कोई मरीज़ जुड़ा नहीं है। जब कोई मरीज़ आपसे अपॉइंटमेंट बुक करेगा या सहमति देगा, तो वह यहाँ दिखेगा।',
+  },
+  au_saved_creds_title: { en: 'Saved Credentials', ta: 'சேமிக்கப்பட்ட கணக்குகள்', hi: 'सहेजे गए लॉगिन विवरण' },
+  au_saved_creds_badge: { en: 'DEV ONLY', ta: 'சோதனை மட்டும்', hi: 'केवल डेव' },
+  au_saved_creds_desc: {
+    en: 'Registered accounts are listed below. Click any account to fill the sign-in form.',
+    ta: 'பதிவுசெய்யப்பட்ட கணக்குகள் கீழே உள்ளன. உள்நுழைவுப் படிவத்தை நிரப்ப ஒன்றைத் தட்டவும்.',
+    hi: 'पंजीकृत खाते नीचे दिए गए हैं। साइन-इन फ़ॉर्म भरने के लिए किसी भी खाते पर क्लिक करें।',
+  },
+  au_saved_creds_empty: {
+    en: 'No accounts registered yet.',
+    ta: 'இன்னும் எந்தக் கணக்கும் பதிவுசெய்யப்படவில்லை.',
+    hi: 'अभी कोई खाता पंजीकृत नहीं है।',
+  },
+  au_saved_pw_unrecorded: {
+    en: 'Password not captured yet (enter once on sign-in to save)',
+    ta: 'கடவுச்சொல் இன்னும் சேமிக்கப்படவில்லை (ஒருமுறை உள்நுழைந்து சேமிக்கவும்)',
+    hi: 'पासवर्ड अभी सहेजा नहीं गया है (सहेजने के लिए एक बार साइन इन करें)',
+  },
 
   // Security panel
   au_security_title: { en: 'Core Security Guarantees', ta: 'முக்கிய பாதுகாப்பு உத்தரவாதங்கள்', hi: 'मुख्य सुरक्षा गारंटी' },

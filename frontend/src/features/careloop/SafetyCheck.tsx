@@ -18,9 +18,11 @@ interface Result {
 export const SafetyCheck: React.FC<{
   patientId: string;
   items: { medication_name: string; dosage: string }[];
+  /** The prescription being edited: its own medicines are not duplicates */
+  replaces?: string;
   reason: string;
   onReason: (v: string) => void;
-}> = ({ patientId, items, reason, onReason }) => {
+}> = ({ patientId, items, replaces, reason, onReason }) => {
   const { t, pick } = useAccessibility();
   const key = JSON.stringify(items.filter((i) => i.medication_name.trim().length > 2).map((i) => ({ medication_name: i.medication_name.trim(), dosage: i.dosage })));
   const [settled, setSettled] = useState('[]');
@@ -30,9 +32,9 @@ export const SafetyCheck: React.FC<{
   }, [key]);
 
   const { data } = useQuery<Result>({
-    queryKey: ['safety-check', patientId, settled],
+    queryKey: ['safety-check', patientId, settled, replaces],
     enabled: settled !== '[]',
-    queryFn: async () => (await api.post(`/patients/${patientId}/safety-check`, { items: JSON.parse(settled) })).data,
+    queryFn: async () => (await api.post(`/patients/${patientId}/safety-check`, { items: JSON.parse(settled), replaces_prescription_id: replaces || null })).data,
   });
   if (!data || settled === '[]') return null;
 

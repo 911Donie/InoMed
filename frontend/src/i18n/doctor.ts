@@ -4,7 +4,7 @@ import { Dictionary } from './types';
 export const doctorStrings: Dictionary = {
   // Portal shell & navigation
   dr_portal_title: { en: 'Doctor Portal', ta: 'மருத்துவர் தளம்', hi: 'डॉक्टर पोर्टल' },
-  dr_nav_ai_review: { en: 'AI & Risk Review', ta: 'AI & அபாய ஆய்வு', hi: 'AI और जोखिम समीक्षा' },
+  dr_nav_ai_review: { en: 'AI & Report Review', ta: 'AI & அறிக்கை ஆய்வு', hi: 'AI और रिपोर्ट समीक्षा' },
   dr_dismiss: { en: 'Dismiss', ta: 'மூடு', hi: 'हटाएँ' },
   dr_cancel: { en: 'Cancel', ta: 'ரத்து செய்', hi: 'रद्द करें' },
 

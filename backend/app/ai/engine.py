@@ -83,6 +83,7 @@ class RuleBasedClinicalProvider:
         language: str,
         retrieved_sources: list[dict[str, str]],
         patient_context_summary: str | None,
+        history: list[dict] | None = None,
     ) -> str:
         if retrieved_sources:
             top = retrieved_sources[0]
@@ -125,10 +126,13 @@ class RuleBasedClinicalProvider:
                 )
             else:
                 base = (
-                    "I could not find a verified match in the approved medical education library for that specific question. "
-                    "To avoid fabricating medical evidence, please discuss this directly with a qualified doctor. "
-                    "You can ask how to prevent common illnesses (cold, flu, dengue, diabetes), about your medicines, "
-                    "your next appointment, blood pressure, HbA1c, cholesterol or lab terms."
+                    "I'm not sure I can answer that one reliably, so I'd rather not guess. Your doctor is the best person for it.\n\n"
+                    "Things I can help with:\n"
+                    "• Symptoms — e.g. \"I have a fever since yesterday\", \"what helps a headache?\"\n"
+                    "• Conditions — diabetes, BP, thyroid, dengue, acidity, anaemia…\n"
+                    "• Lab tests — HbA1c, haemoglobin, TSH, cholesterol, platelets\n"
+                    "• Your medicines — when to take them, with food or milk, side effects, a missed dose\n"
+                    "• Your doses today, your doctor and your next appointment"
                 )
 
         if patient_context_summary:
@@ -136,6 +140,26 @@ class RuleBasedClinicalProvider:
             note = f"\n\n{prefix}: {patient_context_summary}"
             base += note
         return base
+
+
+def _ask_engine(
+    db: Session, *, question: str, language: str, user: User, patient: Patient | None, sources: list[dict[str, str]], history: list[dict],
+) -> tuple[str, list[dict[str, str]], str] | None:
+    """(reply, sources it used, engine) from the AI engine the admin chose, or None to use the built-in answer.
+
+    It gets the question, the patient's own last questions and the sources, never the patient's record, and it must
+    name a source it used.
+    """
+    listed = "\n\n".join(f"[{i}] {x['title']}\n{x['excerpt']}" for i, x in enumerate(sources, 1))
+    earlier = "\n".join(f"- {str(h.get('text', ''))[:500]}" for h in history[-8:] if h.get("role") == "user" and str(h.get("text", "")).strip())
+    got = service.ask(
+        db, feature="assistant", user=user, patient=patient, system=tasks.assistant_prompt(language), answer_type=tasks.GroundedAnswer,
+        text=f"<sources>\n{listed}\n</sources>\n" + (f"<earlier_questions>\n{earlier}\n</earlier_questions>\n" if earlier else "") + f"<question>{question}</question>",
+    )
+    if not got.value or not got.value.answered or not got.value.reply.strip():
+        return None
+    cited = [sources[n - 1] for n in dict.fromkeys(got.value.used_sources) if 1 <= n <= len(sources)]
+    return (got.value.reply.strip(), cited, got.engine) if cited else None
 
 
 def build_traceable_ehr_summary(db: Session, patient: Patient) -> dict[str, Any]:
@@ -543,7 +567,7 @@ _STOPWORDS = {
 
 _INTENT_PATTERNS = {
     "my_medicines": r"\b(my|current|today'?s?)\b.*\b(medicine|medication|tablet|pill|drug|prescription)s?\b|என் மருந்து|मेरी दवा",
-    "next_appointment": r"\b(my|next|upcoming)\b.*\b(appointment|visit|follow[- ]?up|consultation)s?\b|என் நியமனம்|मेरा अपॉइंटमेंट|अगली मुलाकात",
+    "next_appointment": r"\b(my|next|upcoming)\b.*\b(appointment|visit|follow[- ]?up|consultation)s?\b|என் நியமனம்|அடுத்த நியமனம்|मेरा अपॉइंटमेंट|अगला अपॉइंटमेंट|अगली मुलाकात",
     "my_allergies": r"\b(my|any)\b.*\ballerg(y|ies|ic)\b|என் ஒவ்வாமை|मेरी एलर्जी",
 }
 
@@ -643,8 +667,13 @@ def answer_healthcare_assistant(
     language: str,
     user: User,
     patient: Patient | None = None,
+    history: list[dict] | None = None,
+    tz_offset_minutes: int = 0,
 ) -> dict[str, Any]:
+    from app.ai.conversation import conversational_reply, suggestions_for
     from app.models.features import DiseasePreventionGuide
+
+    history = history or []
 
     q_lower = question.lower()
     disclaimer = disclaimer_for(language)
@@ -691,6 +720,15 @@ def answer_healthcare_assistant(
                 "disclaimer": disclaimer,
             }
 
+    # 3a. Conversation: small talk, today's doses, a named medicine (with follow-ups like "its side effects?"),
+    # doctor & request status, adherence, readings, symptoms
+    convo = conversational_reply(
+        db, question=question, language=language, patient=patient, history=history, tz_offset_minutes=tz_offset_minutes
+    )
+    if convo is not None:
+        convo["disclaimer"] = disclaimer
+        return convo
+
     suggested_actions: list[dict[str, str]] = []
     symptom_hint = bool(re.search(_SYMPTOM_HINT, q_lower))
     if symptom_hint and patient is not None:
@@ -707,12 +745,32 @@ def answer_healthcare_assistant(
                     "provider": "record_lookup",
                     "emergency_escalated": False,
                     "prompt_injection_blocked": False,
-                    "sources": [{"title": "Your InoMed health record", "citation": "Doctor-signed EHR entries"}],
+                    "sources": [{"title": "Your MediBridge health record", "citation": "Doctor-signed EHR entries"}],
                     "suggested_actions": [{"label": "Open", "route": route}, *suggested_actions],
+                    "follow_up_suggestions": suggestions_for(db, patient, language, intent),
                     "disclaimer": disclaimer,
                 }
 
-    # 4. Retrieve doctor-approved prevention guides + approved education articles
+    from app.ai import knowledge as kb_mod
+    from app.ai.conversation import knowledge_reply
+
+    asks_prevention = "prevention" in kb_mod.detect_aspects(question)
+    kb_resp = knowledge_reply(db, question, language, patient, history)
+
+    # 4. Doctor-approved prevention guides answer prevention questions first (below); otherwise the built-in
+    #    knowledge answers health questions, put into a direct answer by the AI engine when one is on.
+    if kb_resp and not asks_prevention:
+        note = kb_resp.pop("personal_note")
+        notes = {**kb_resp["sources"][0], "excerpt": kb_resp.pop("general_text")}
+        asked = _ask_engine(db, question=question, language=language, user=user, patient=patient, sources=[notes], history=history)
+        if asked:
+            # What the patient's own report says is added here; it is not sent to the engine
+            kb_resp["reply"] = f"{note}\n\n{asked[0]}" if note else asked[0]
+            kb_resp["provider"] = kb_resp["engine"] = asked[2]
+        kb_resp["disclaimer"] = disclaimer
+        return kb_resp
+
+    # 5. Retrieve doctor-approved prevention guides + approved education articles
     tokens = {
         w for w in re.findall(r"[\wऀ-ॿ஀-௿]{3,}", q_lower) if w not in _STOPWORDS
     }
@@ -752,7 +810,14 @@ def answer_healthcare_assistant(
                 },
             ))
     scored.sort(key=lambda x: x[0], reverse=True)
-    retrieved = [s for _, s in scored[:3]]
+    # Only confident matches: one loose word in a summary is not an answer to the question
+    retrieved = [s for score, s in scored[:3] if score >= 3]
+    if not retrieved:
+        suggested_actions = [a for a in suggested_actions if a["route"] != "/patient/prevention"]
+        if kb_resp:
+            kb_resp.pop("personal_note"), kb_resp.pop("general_text")
+            kb_resp["disclaimer"] = disclaimer
+            return kb_resp
 
     patient_ctx = None
     if patient is not None:
@@ -766,19 +831,11 @@ def answer_healthcare_assistant(
             patient_ctx = f"Latest recorded BP: {latest_vital.systolic_bp}/{latest_vital.diastolic_bp} mmHg ({latest_vital.measured_at.date().isoformat()})."
 
     # With an AI engine on, the same approved sources are put into a direct answer. It may only use those sources.
-    reply, used, engine = None, retrieved, None
-    if retrieved:
-        listed = "\n\n".join(f"[{i}] {x['title']}\n{x['excerpt']}" for i, x in enumerate(retrieved, 1))
-        got = service.ask(
-            db, feature="assistant", user=user, patient=patient, system=tasks.assistant_prompt(language), answer_type=tasks.GroundedAnswer,
-            text=f"<sources>\n{listed}\n</sources>\n<question>{question}</question>",
-        )
-        cited = [retrieved[n - 1] for n in dict.fromkeys(got.value.used_sources) if 1 <= n <= len(retrieved)] if got.value else []
-        if got.value and got.value.answered and got.value.reply.strip() and cited:
-            reply, used, engine = got.value.reply.strip(), cited, got.engine
+    asked = _ask_engine(db, question=question, language=language, user=user, patient=patient, sources=retrieved, history=history) if retrieved else None
+    reply, used, engine = asked or (None, retrieved, None)
     if reply is None:
         reply = RuleBasedClinicalProvider().synthesize_educational_reply(
-            question=question, language=language, retrieved_sources=retrieved, patient_context_summary=patient_ctx,
+            question=question, language=language, retrieved_sources=retrieved, patient_context_summary=patient_ctx, history=history,
         )
     if symptom_hint and patient is not None:
         reply += {
@@ -795,5 +852,6 @@ def answer_healthcare_assistant(
         "prompt_injection_blocked": False,
         "sources": [{"title": s["title"], "citation": s["citation"]} for s in used],
         "suggested_actions": suggested_actions,
+        "follow_up_suggestions": suggestions_for(db, patient, language, "education"),
         "disclaimer": disclaimer,
     }

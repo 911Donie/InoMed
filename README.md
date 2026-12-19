@@ -1,12 +1,45 @@
-# InoMed
+# MediBridge — Unified Patient–Doctor Portal
 
-**The doctor explained it. Did the patient understand it?**
+MediBridge is a full-stack, security-first healthcare portal connecting **Patients**, **Verified Doctors**, **Hospitals**, and **System Administrators** around one unified, version-controlled Electronic Health Record (EHR). Doctors upload and edit records; patients get a read-only view. It adds medicine details, doctor-approved disease prevention guides, a chat assistant, symptom tracking that alerts the care team, Google Meet follow-ups, and English / Tamil / Hindi support.
 
-InoMed looks after the time between two visits. It asks patients to say their prescription back in Tamil, Hindi or English, catches misunderstandings, home remedies that clash and possible side effects, and tells the doctor whom to call first and why. Before a prescription is signed, it is rehearsed on the patient's own days.
+> The project started as "UnifiedCare AI". Demo account emails still use the `unifiedcare.example` domain.
 
-For a five-minute walkthrough and answers to likely questions, see [docs/DEMO.md](docs/DEMO.md).
+---
+
+## Key Capabilities
+
+- **Four Role-Isolated Portals**:
+  - **Patient Portal**: Consolidated health timeline, doctor-signed prescriptions & version history, encrypted medical reports, appointment booking (including teleconsultation), medication/test/vaccine reminders, consent & access audit log, record correction requests, bilingual AI health assistant, and emergency contact access.
+  - **Doctor Portal**: Credential-gated clinical workflow (unverified doctors are blocked at API level), authorised patient search, longitudinal vital comparison charts, signed medical records & prescriptions with immutable version amendments, explicit care delegation, clinician-verified report uploads, AI summary review, and preventive care approval.
+  - **Hospital Portal**: Institution registration, department management, institutional doctor verification, appointment coordination, and consent-gated inpatient admission/discharge workflows.
+  - **System Admin Portal**: Doctor verification approval queue, hospital approvals, account suspension, security event & audit monitoring, system configuration, and educational content management — **without unrestricted access to clinical records**.
+- **Medical Record Integrity**: Every amendment creates a new version (`medical_record_versions` / chained `prescriptions`), preserving the original version and recording an append-only audit entry. Same-hospital doctors cannot modify another doctor's clinical notes or prescriptions without explicit delegation.
+- **Cybersecurity Architecture**: Argon2id password hashing, TOTP MFA, session tracking & rotation, login rate limiting, magic-byte & heuristic malware upload checks, Fernet-encrypted private file storage, short-lived HMAC-signed download URLs, and PostgreSQL Row-Level Security.
+- **AI Healthcare Intelligence (Non-Diagnostic)**:
+  - Source-traceable EHR summaries with explicit data-gap reporting and doctor review sign-off.
+  - Explainable Early Risk Indicators using Pandas, NumPy, and scikit-learn trend analysis against clinically reviewed reference ranges.
+  - Bilingual (English & Tamil) RAG educational assistant with prompt-injection defence and immediate emergency symptom escalation.
+- **Accessibility & Low-Resource Support**: Mobile-first UI, English + Tamil (`தமிழ்`) + Hindi (`हिन्दी`) localisation, Low-Bandwidth Mode (switches charts to lightweight tables & disables animations), Large Text mode, and High Contrast mode.
+
+### MediBridge feature modules
+
+| Module | Patient | Doctor |
+|---|---|---|
+| **Medicine details** (`/patient/medicines`) | Today's doses by time slot (morning/afternoon/evening/night), mark taken or skipped, 7-day adherence, purpose, food timing, side effects, precautions | Adds purpose, food timing, dose times, side effects and precautions when prescribing; sees the patient's adherence |
+| **Disease prevention library** (`/patient/prevention`, `/doctor/prevention`) | Sees **only doctor-approved** guides (cold, flu, dengue, diabetes, hypertension, ...) in EN/TA/HI | Writes guides (start as *pending review*), approves, unpublishes or archives them |
+| **Symptom tracker** (`/patient/symptoms`, `/doctor/symptoms`) | Logs symptom, severity 0–10, temperature, onset; gets instant rule-based advice | Gets a notification when a log is *attention* or worse; responds, or schedules a follow-up from the alert |
+| **Chat assistant** (`/patient/assistant`) | Chat UI in EN/TA/HI; answers from approved guides and articles, answers "my medicines / next appointment / my allergies", escalates emergencies | — |
+| **Follow-ups over Google Meet** (`/doctor/appointments`) | "Join Google Meet" button on video appointments | Suggested mode and urgency based on recent symptoms; Meet link created automatically or pasted by the doctor |
+| **Notifications** | Bell with unread count, mark one or all as read | Same |
+| **Printables** | Prescription print-out and an Emergency Health Card (blood group, allergies, conditions, medicines, emergency contact) | — |
+
+**Symptom triage** (`backend/app/ai/triage.py`) is rule-based and explainable, not diagnostic. Red-flag phrases in English, Tamil or Hindi → *emergency*; severity ≥ 8 or temperature ≥ 40 °C → *urgent*; severity ≥ 5, temperature ≥ 38 °C, the same symptom on 3+ days in a week, or a 2-point worsening → *attention*. Anything at *attention* or above notifies the patient's care-team doctors. Notification text never includes clinical details.
+
+**Google Meet setup.** Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN` (scope `calendar.events`) and video follow-ups get a Meet link through the Calendar API. The event title is generic and contains no patient data. Without these values the doctor pastes a `https://meet.google.com/xxx-xxxx-xxx` link; the server rejects anything else. `GET /api/v1/integrations/status` reports which mode is active.
 
 ## The Care Loop
+
+**The doctor explained it. Did the patient understand it?** These modules look after the time between two visits. For a walkthrough and answers to likely questions, see [docs/DEMO.md](docs/DEMO.md).
 
 | Step | Patient | Doctor |
 |---|---|---|
@@ -31,7 +64,7 @@ How it works, in `backend/app/care/`:
 
 **Was the rehearsal right?** `/doctor/rehearsal` repeats the last 14 days and sets them against the doses patients ticked off. The demo numbers are invented, so they show the method and prove nothing.
 
-**Limits.** InoMed does not diagnose and never tells a patient to stop a prescribed medicine. It has not been tested in a clinic. The remedy list is short and needs review by a pharmacist. District counts in the demo are synthetic. Speech is turned into text by the browser, which may use its own online service; InoMed receives only the text.
+**Limits.** MediBridge does not diagnose and never tells a patient to stop a prescribed medicine. It has not been tested in a clinic. The remedy list is short and needs review by a pharmacist. District counts in the demo are synthetic. Speech is turned into text by the browser, which may use its own online service; MediBridge receives only the text.
 
 ### AI engine
 
@@ -48,7 +81,8 @@ Keys can also be set on the server as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `
 | Simulated patient | Answers the doctor who practises an explanation | Which points were clear, missing or wrong |
 | Listening | Finds meaning the patterns missed in say-it-back, check-ins and My day | Whether the answer is right, and the triage level |
 | Strip photos | Reads the label | Whether the strip matches, has expired or clashes with an allergy |
-| Health assistant | Writes an answer from approved guides and articles | Emergencies, and which sources it may use |
+| Health assistant | Writes an answer from approved guides, articles and the built-in health notes. It gets the question, not the patient's record | Emergencies, answers about the patient's own record, and which sources it may use |
+| Report summary | Writes the summary in AI & Report Review | Which values are abnormal and which conditions to look at. A summary with a number that is not in the record is dropped |
 
 - A patient's information is sent only if the patient agreed on the consent page. Names, phone numbers, emails and record numbers are removed from text first. Photos cannot be cleaned this way, so the app asks patients to keep names and faces out of the picture.
 - In say-it-back and check-ins, the engine must quote the patient's exact words. Anything it cannot quote is dropped.
@@ -69,51 +103,10 @@ Keys can also be set on the server as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `
 
 ---
 
-## The portal underneath
-
-InoMed is a full-stack, security-first healthcare portal connecting **Patients**, **Verified Doctors**, **Hospitals**, and **System Administrators** around one unified, version-controlled Electronic Health Record (EHR). Doctors upload and edit records; patients get a read-only view. It adds medicine details, doctor-approved disease prevention guides, a chat assistant, symptom tracking that alerts the care team, Google Meet follow-ups, and English / Tamil / Hindi support.
-
-> The project started as "UnifiedCare AI". Demo account emails still use the `unifiedcare.example` domain.
-
----
-
-## Key Capabilities
-
-- **Four Role-Isolated Portals**:
-  - **Patient Portal**: Consolidated health timeline, doctor-signed prescriptions & version history, encrypted medical reports, appointment booking (including teleconsultation), medication/test/vaccine reminders, consent & access audit log, record correction requests, bilingual AI health assistant, and emergency contact access.
-  - **Doctor Portal**: Credential-gated clinical workflow (unverified doctors are blocked at API level), authorised patient search, longitudinal vital comparison charts, signed medical records & prescriptions with immutable version amendments, explicit care delegation, clinician-verified report uploads, AI summary review, and preventive care approval.
-  - **Hospital Portal**: Institution registration, department management, institutional doctor verification, appointment coordination, and consent-gated inpatient admission/discharge workflows.
-  - **System Admin Portal**: Doctor verification approval queue, hospital approvals, account suspension, security event & audit monitoring, system configuration, and educational content management — **without unrestricted access to clinical records**.
-- **Medical Record Integrity**: Every amendment creates a new version (`medical_record_versions` / chained `prescriptions`), preserving the original version and recording an append-only audit entry. Same-hospital doctors cannot modify another doctor's clinical notes or prescriptions without explicit delegation.
-- **Cybersecurity Architecture**: Argon2id password hashing, TOTP MFA, session tracking & rotation, login rate limiting, magic-byte & heuristic malware upload checks, Fernet-encrypted private file storage, short-lived HMAC-signed download URLs, and PostgreSQL Row-Level Security.
-- **AI Healthcare Intelligence (Non-Diagnostic)**:
-  - Source-traceable EHR summaries with explicit data-gap reporting and doctor review sign-off.
-  - Explainable Early Risk Indicators using Pandas, NumPy, and scikit-learn trend analysis against clinically reviewed reference ranges.
-  - Bilingual (English & Tamil) RAG educational assistant with prompt-injection defence and immediate emergency symptom escalation.
-- **Accessibility & Low-Resource Support**: Mobile-first UI, English + Tamil (`தமிழ்`) + Hindi (`हिन्दी`) localisation, Low-Bandwidth Mode (switches charts to lightweight tables & disables animations), Large Text mode, and High Contrast mode.
-
-### InoMed feature modules
-
-| Module | Patient | Doctor |
-|---|---|---|
-| **Medicine details** (`/patient/medicines`) | Today's doses by time slot (morning/afternoon/evening/night), mark taken or skipped, 7-day adherence, purpose, food timing, side effects, precautions | Adds purpose, food timing, dose times, side effects and precautions when prescribing; sees the patient's adherence |
-| **Disease prevention library** (`/patient/prevention`, `/doctor/prevention`) | Sees **only doctor-approved** guides (cold, flu, dengue, diabetes, hypertension, ...) in EN/TA/HI | Writes guides (start as *pending review*), approves, unpublishes or archives them |
-| **Symptom tracker** (`/patient/symptoms`, `/doctor/symptoms`) | Logs symptom, severity 0–10, temperature, onset; gets instant rule-based advice | Gets a notification when a log is *attention* or worse; responds, or schedules a follow-up from the alert |
-| **Chat assistant** (`/patient/assistant`) | Chat UI in EN/TA/HI; answers from approved guides and articles, answers "my medicines / next appointment / my allergies", escalates emergencies | — |
-| **Follow-ups over Google Meet** (`/doctor/appointments`) | "Join Google Meet" button on video appointments | Suggested mode and urgency based on recent symptoms; Meet link created automatically or pasted by the doctor |
-| **Notifications** | Bell with unread count, mark one or all as read | Same |
-| **Printables** | Prescription print-out and an Emergency Health Card (blood group, allergies, conditions, medicines, emergency contact) | — |
-
-**Symptom triage** (`backend/app/ai/triage.py`) is rule-based and explainable, not diagnostic. Red-flag phrases in English, Tamil or Hindi → *emergency*; severity ≥ 8 or temperature ≥ 40 °C → *urgent*; severity ≥ 5, temperature ≥ 38 °C, the same symptom on 3+ days in a week, or a 2-point worsening → *attention*. Anything at *attention* or above notifies the patient's care-team doctors. Notification text never includes clinical details.
-
-**Google Meet setup.** Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN` (scope `calendar.events`) and video follow-ups get a Meet link through the Calendar API. The event title is generic and contains no patient data. Without these values the doctor pastes a `https://meet.google.com/xxx-xxxx-xxx` link; the server rejects anything else. `GET /api/v1/integrations/status` reports which mode is active.
-
----
-
 ## Project Structure
 
 ```
-InoMed/
+MediBridge/
 ├── backend/
 │   ├── app/
 │   │   ├── ai/            # AI engines and safeguards, risk engine, summariser, chat assistant, symptom triage
@@ -155,6 +148,12 @@ python -m venv .venv
 pip install -r requirements.txt
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
+```
+
+The app starts empty. To add the synthetic demo accounts and data below, run this once in the `backend` folder:
+
+```powershell
+python -m app.seed
 ```
 
 API docs will be available at `http://localhost:8000/api/v1/docs`.

@@ -236,7 +236,7 @@ export interface RiskIndicator {
 }
 
 
-// ---------------- InoMed modules ----------------
+// ---------------- MediBridge modules ----------------
 
 export type Localised<T = string> = Partial<Record<'en' | 'ta' | 'hi', T>>;
 export type TriageLevel = 'routine' | 'attention' | 'urgent' | 'emergency';
@@ -349,4 +349,221 @@ export interface FollowUpSuggestion {
   within_days: number;
   rationale: string;
   google_meet_auto: boolean;
+}
+
+// ---------------- Choose a doctor / care requests ----------------
+
+export interface DoctorCard {
+  id: string;
+  user_id: string;
+  full_name: string;
+  specialisation: string;
+  qualifications: string;
+  years_of_experience: number;
+  hospital_name?: string | null;
+  hospital_city?: string | null;
+  teleconsultation_enabled: boolean;
+}
+
+export interface DirectoryDoctor extends DoctorCard {
+  match_score: number;
+  match_reasons: { area: string; label: string; matched_words: string[] }[];
+  is_match: boolean;
+  my_request_status: CareRequestStatus | null;
+  is_my_doctor: boolean;
+}
+
+export type CareRequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+
+export interface CareRequest {
+  id: string;
+  status: CareRequestStatus;
+  consultation_need: string;
+  preliminary_symptoms?: string | null;
+  observed_symptoms?: string | null;
+  doctor_response?: string | null;
+  visit_location?: string | null;
+  visit_instructions?: string | null;
+  created_at: string;
+  responded_at?: string | null;
+  first_appointment?: { id: string; scheduled_start: string; scheduled_end: string; appointment_type: string; status: string } | null;
+  doctor?: DoctorCard | null;
+  patient?: {
+    id: string;
+    full_name: string;
+    medical_record_number?: string | null;
+    biological_sex?: string | null;
+    age?: number | null;
+    phone_number?: string | null;
+  };
+}
+
+export interface MyCare {
+  care_team: (DoctorCard & { since: string })[];
+  requests: CareRequest[];
+  has_pending_request: boolean;
+  profile: { date_of_birth: string | null; biological_sex: string };
+}
+
+export interface PatientIntake {
+  patient_id: string;
+  full_name: string;
+  medical_record_number: string;
+  biological_sex: string;
+  age: number | null;
+  date_of_birth: string | null;
+  blood_group: string;
+  allergies: string[];
+  consultation_need: string | null;
+  preliminary_symptoms: string | null;
+  observed_symptoms: string | null;
+  first_visit: { id: string; scheduled_start: string; status: string; location?: string | null } | null;
+  recent_symptoms: { symptom: string; severity: number; triage_level: string; date: string }[];
+}
+
+export type DoseStatus = 'taken' | 'skipped' | 'missed' | 'pending';
+
+export interface ConsumptionReport {
+  patient_id: string;
+  patient_name: string | null;
+  from: string;
+  to: string;
+  days: number;
+  overall_percent: number | null;
+  consistency: 'consistent' | 'mostly_consistent' | 'inconsistent' | 'no_data';
+  doses_due: number;
+  doses_taken: number;
+  doses_missed: number;
+  doses_skipped: number;
+  full_days_streak: number;
+  medicines: { medication_name: string; dosage: string; frequency: string; expected: number; taken: number; skipped: number; missed: number; pending: number; percent: number | null }[];
+  daily: {
+    date: string;
+    is_today: boolean;
+    expected: number;
+    taken: number;
+    percent: number | null;
+    doses: { prescription_item_id: string; medication_name: string; dosage: string; slot: DoseSlot['slot']; status: DoseStatus; recorded_at: string | null }[];
+  }[];
+}
+
+// ---------- Working hours, day schedule, appointment requests ----------
+export type SlotStatus = 'available' | 'booked' | 'requested' | 'break' | 'past';
+
+export interface ScheduleSlot {
+  start: string;
+  end: string;
+  time_label: string;
+  status: SlotStatus;
+  is_available: boolean;
+  mine: boolean;
+  appointment_id?: string;
+  request_id?: string;
+  patient_id?: string;
+  patient_name?: string | null;
+  appointment_type?: string;
+  is_follow_up?: boolean;
+  reason?: string | null;
+  request_kind?: 'follow_up' | 'reschedule';
+}
+
+export interface ScheduleDay {
+  date: string;
+  weekday: string;
+  is_day_off: boolean;
+  working_hours: string[];
+  available_count: number;
+  slots: ScheduleSlot[];
+}
+
+export interface DoctorCalendar {
+  doctor_id: string;
+  doctor_name?: string;
+  specialisation?: string;
+  teleconsultation_enabled?: boolean;
+  slot_minutes: number;
+  has_schedule: boolean;
+  days: ScheduleDay[];
+}
+
+export type AppointmentRequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+
+export interface AppointmentRequest {
+  id: string;
+  kind: 'follow_up' | 'reschedule';
+  status: AppointmentRequestStatus;
+  patient_id: string;
+  patient_name: string | null;
+  doctor_id: string;
+  doctor_name: string | null;
+  doctor_specialisation: string | null;
+  requested_start: string;
+  requested_end: string;
+  appointment_type: string;
+  reason: string | null;
+  doctor_response: string | null;
+  responded_at: string | null;
+  created_at: string;
+  appointment: {
+    id: string;
+    scheduled_start: string;
+    scheduled_end: string;
+    appointment_type: string;
+    status: string;
+    reason: string | null;
+  } | null;
+}
+
+// ---------- AI & Report Review ----------
+export interface ReportFinding {
+  test: string;
+  key: string;
+  value: number | string;
+  unit: string;
+  reference: string;
+  reference_source?: string;
+  status: 'low' | 'high' | 'normal' | 'positive';
+  line: string;
+}
+
+export interface ReviewDocument {
+  id: string;
+  title: string;
+  category: string;
+  document_origin: string;
+  mime_type: string;
+  file_size_bytes: number;
+  report_date: string | null;
+  uploaded_at: string;
+  notes: string | null;
+  read_status: 'read' | 'image' | 'no_text' | 'error' | 'too_large';
+  findings: ReportFinding[];
+  abnormal_count: number;
+  excerpt: string | null;
+}
+
+export interface ConditionCard {
+  id: string;
+  name: string;
+  kind: string;
+  specialty?: string | null;
+  overview?: string | null;
+  symptoms: string[];
+  causes: string[];
+  tests: string[];
+  treatment: string[];
+  red_flags: string[];
+  evidence: string[];
+}
+
+export interface ReportReview {
+  patient: { id: string; full_name: string | null; age: number | null; biological_sex: string; medical_record_number: string };
+  generated_at: string;
+  provider: 'llm' | 'rule_based';
+  issue_summary: string;
+  issue_points: { kind: string; text: string }[];
+  conditions: ConditionCard[];
+  documents: ReviewDocument[];
+  lab_results: { test: string; value: string; reference: string | null; status: string; date: string | null }[];
+  disclaimer: string;
 }

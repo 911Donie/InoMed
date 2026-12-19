@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Info, Moon, Pill, Sun, Sunrise, Sunset, X } from 'lucide-react';
+import { Check, Info, Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
-import { Adherence, DoseSlot, MedicationSchedule } from '../types/api';
-import { Alert, Badge, Button, Card } from '../components/ui/Primitives';
-import { apiError, drName } from './common';
+import { DoseSlot, MedicationSchedule } from '../types/api';
+import { Alert, Badge, Card } from '../components/ui/Primitives';
+import { apiError, dateLocale, drName } from './common';
+import { ConsumptionReport } from './ConsumptionReport';
+import { currentSlot, dosePattern, doseKey, localISODate, msUntilMidnight, SLOTS } from './rxUtils';
 
 const SLOT_ICON: Record<DoseSlot['slot'], React.ReactNode> = {
   morning: <Sunrise className="h-4 w-4" />,
@@ -14,52 +16,104 @@ const SLOT_ICON: Record<DoseSlot['slot'], React.ReactNode> = {
   night: <Moon className="h-4 w-4" />,
 };
 
+/**
+ * Today's date in the patient's time zone. A hidden timer fires just after local midnight, so the
+ * page moves to the new day and every tick box starts empty again; the previous day's ticks stay
+ * stored for the consumption report. Also re-checks when the tab wakes up (laptop lid, phone lock).
+ */
+const useLocalToday = (): string => {
+  const [today, setToday] = useState(localISODate());
+  useEffect(() => {
+    let timer: number;
+    const arm = () => {
+      timer = window.setTimeout(() => {
+        setToday(localISODate());
+        arm();
+      }, msUntilMidnight());
+    };
+    arm();
+    const onWake = () => {
+      if (document.visibilityState === 'visible') setToday(localISODate());
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+    };
+  }, []);
+  return today;
+};
+
 export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
-  const { t } = useAccessibility();
+  const { t, language } = useAccessibility();
   const qc = useQueryClient();
+  const today = useLocalToday();
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const { data: schedule, isLoading } = useQuery<MedicationSchedule>({
-    queryKey: ['med-schedule'],
-    queryFn: async () => (await api.get('/medications/schedule')).data,
-  });
-  const { data: adherence } = useQuery<Adherence>({
-    queryKey: ['adherence', patientId],
-    queryFn: async () => (await api.get(`/patients/${patientId}/adherence`, { params: { days: 7 } })).data,
+    queryKey: ['med-schedule', today],
+    queryFn: async () => (await api.get('/medications/schedule', { params: { on: today, tz_offset_minutes: new Date().getTimezoneOffset() } })).data,
   });
 
-  const mark = async (itemId: string, slot: DoseSlot['slot'], status: 'taken' | 'skipped') => {
+  const toggle = async (itemId: string, slot: DoseSlot['slot'], checked: boolean) => {
     setError(null);
+    const k = `${itemId}|${slot}`;
+    setBusy(k);
+    // Optimistic tick so the box responds instantly
+    qc.setQueryData<MedicationSchedule>(['med-schedule', today], (old) =>
+      old
+        ? {
+            ...old,
+            doses_taken: old.doses_taken + (checked ? 1 : -1),
+            items: old.items.map((i) =>
+              i.prescription_item_id !== itemId
+                ? i
+                : { ...i, slots: i.slots.map((s) => (s.slot === slot ? { ...s, status: checked ? 'taken' : 'pending' } : s)) }
+            ),
+          }
+        : old
+    );
     try {
-      await api.post('/medications/doses', { prescription_item_id: itemId, slot, status });
-      qc.invalidateQueries({ queryKey: ['med-schedule'] });
-      qc.invalidateQueries({ queryKey: ['adherence', patientId] });
+      await api.post('/medications/doses', { prescription_item_id: itemId, slot, status: checked ? 'taken' : 'pending', dose_date: today, tz_offset_minutes: new Date().getTimezoneOffset() });
     } catch (err) {
       setError(apiError(err, t('ft_doseRecordFailed')));
+    } finally {
+      setBusy(null);
+      qc.invalidateQueries({ queryKey: ['med-schedule'] });
+      qc.invalidateQueries({ queryKey: ['consumption-report', patientId] });
+      qc.invalidateQueries({ queryKey: ['adherence', patientId] });
     }
   };
 
-  const pct = schedule && schedule.doses_total ? Math.round((100 * schedule.doses_taken) / schedule.doses_total) : 0;
+  const total = schedule?.doses_total ?? 0;
+  const taken = schedule?.doses_taken ?? 0;
+  const pct = total ? Math.round((100 * taken) / total) : 0;
+  const nowSlot = currentSlot();
+  const nowIdx = SLOTS.indexOf(nowSlot);
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t('todaysDoses')}</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {schedule?.doses_taken ?? 0} / {schedule?.doses_total ?? 0}
-          </p>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+      <Card>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-semibold text-slate-900">{t('md_title')}</h1>
+            <p className="text-xs text-slate-500">
+              {new Date(today + 'T00:00:00').toLocaleDateString(dateLocale(language), { weekday: 'long', day: 'numeric', month: 'long' })}
+              {' • '}
+              {t('md_sub')}
+            </p>
           </div>
-        </Card>
-        <Card>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t('adherence7d')}</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{adherence?.overall_percent != null ? `${adherence.overall_percent}%` : '—'}</p>
-          <p className="mt-1 text-xs text-slate-500">{t('ft_adherenceShared')}</p>
-        </Card>
-      </div>
+          <p className="text-sm font-medium tabular-nums text-slate-700">{t('md_ticked', { n: taken, total })}</p>
+        </div>
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+        </div>
+        {total > 0 && taken === total && <p className="mt-2 text-sm font-medium text-emerald-700">{t('md_all_done')}</p>}
+      </Card>
 
       {error && <Alert tone="danger">{error}</Alert>}
       {isLoading && <p className="text-sm text-slate-500">{t('ft_loading')}</p>}
@@ -69,24 +123,20 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
         {schedule?.items.map((m) => (
           <Card key={m.prescription_item_id}>
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="rounded-lg bg-sky-50 p-2 text-sky-700">
-                  <Pill className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="font-bold text-slate-900">
-                    {m.medication_name} <span className="font-medium text-slate-600">{m.dosage}</span>
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {m.frequency}
-                    {m.prescribed_by && ` • ${drName(m.prescribed_by)}`}
-                  </p>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    {m.food_timing && <Badge tone="blue">{t(`food_${m.food_timing}`)}</Badge>}
-                    <Badge tone={m.days_left <= 3 ? 'amber' : 'neutral'}>
-                      {m.days_left} {t('daysLeft')}
-                    </Badge>
-                  </div>
+              <div className="min-w-0">
+                <p className="text-base font-semibold text-slate-900">
+                  <span className="underline decoration-sky-600 decoration-2 underline-offset-4">{m.medication_name}</span>{' '}
+                  <span className="font-medium text-slate-600">{m.dosage}</span>
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  <span className="font-mono font-semibold text-slate-700">{dosePattern(m.slots.map((s) => s.slot))}</span>
+                  {m.prescribed_by && ` • ${drName(m.prescribed_by)}`}
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {m.food_timing && m.food_timing !== 'any' && <Badge tone="blue">{t(`food_${m.food_timing}`)}</Badge>}
+                  <Badge tone={m.days_left <= 2 ? 'amber' : 'neutral'}>
+                    {m.days_left <= 1 ? t('lastDay') : `${m.days_left} ${t('daysLeft')}`}
+                  </Badge>
                 </div>
               </div>
               <button
@@ -134,40 +184,60 @@ export const MyMedicines: React.FC<{ patientId: string }> = ({ patientId }) => {
             )}
 
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {m.slots.map((s) => (
-                <li
-                  key={s.slot}
-                  className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${
-                    s.status === 'taken' ? 'border-emerald-200 bg-emerald-50' : s.status === 'skipped' ? 'border-rose-200 bg-rose-50' : 'border-slate-200'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
-                    {SLOT_ICON[s.slot]} {t(`slot_${s.slot}`)}
-                  </span>
-                  {s.status === 'pending' ? (
-                    <span className="flex gap-1">
-                      <Button size="sm" variant="secondary" onClick={() => mark(m.prescription_item_id, s.slot, 'taken')}>
-                        <Check className="h-3.5 w-3.5" /> {t('markTaken')}
-                      </Button>
-                      <Button size="sm" variant="ghost" aria-label={t('skip')} onClick={() => mark(m.prescription_item_id, s.slot, 'skipped')}>
-                        <X className="h-3.5 w-3.5" />
-                      </Button>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="font-semibold underline-offset-2 hover:underline"
-                      onClick={() => mark(m.prescription_item_id, s.slot, s.status === 'taken' ? 'skipped' : 'taken')}
-                      title={t('ft_change')}
+              {m.slots.map((s) => {
+                const checked = s.status === 'taken';
+                const k = `${m.prescription_item_id}|${s.slot}`;
+                const idx = SLOTS.indexOf(s.slot);
+                const hint = checked ? null : idx === nowIdx ? t('md_due_now') : idx < nowIdx ? t('md_earlier') : null;
+                return (
+                  <li key={s.slot}>
+                    <label
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${
+                        checked
+                          ? 'border-emerald-300 bg-emerald-50'
+                          : idx === nowIdx
+                            ? 'border-sky-300 bg-sky-50/60 hover:bg-sky-50'
+                            : 'border-slate-200 hover:bg-slate-50'
+                      }`}
                     >
-                      {s.status === 'taken' ? `✓ ${t('taken')}` : t('skipped')}
-                    </button>
-                  )}
-                </li>
-              ))}
+                      <input
+                        type="checkbox"
+                        className="peer sr-only"
+                        checked={checked}
+                        disabled={busy === k}
+                        onChange={(e) => toggle(m.prescription_item_id, s.slot, e.target.checked)}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-400 ${
+                          checked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-400 bg-white'
+                        }`}
+                      >
+                        {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+                        <span className="text-slate-500">{SLOT_ICON[s.slot]}</span>
+                        {t(doseKey(s.slot))}
+                      </span>
+                      <span className="ml-auto text-[11px] font-medium">
+                        {checked ? (
+                          <span className="text-emerald-700">{t('md_taken_at')}</span>
+                        ) : hint ? (
+                          <span className={idx === nowIdx ? 'text-sky-800' : 'text-amber-700'}>{hint}</span>
+                        ) : null}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
           </Card>
         ))}
+      </div>
+
+      <div>
+        <ConsumptionReport patientId={patientId} compact title={t('md_my_report')} />
+        <p className="mt-2 text-xs text-slate-500">{t('md_report_shared')}</p>
       </div>
     </div>
   );

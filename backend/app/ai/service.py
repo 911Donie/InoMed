@@ -24,7 +24,7 @@ from app.security.crypto import decrypt_text
 
 T = TypeVar("T", bound=BaseModel)
 
-FEATURES = ("rehearsal", "listening", "photo", "assistant")
+FEATURES = ("rehearsal", "listening", "photo", "assistant", "reports")
 LABELS = {"anthropic": "Anthropic Claude", "openai": "OpenAI", "gemini": "Google Gemini"}
 PER_USER_HOURLY_LIMIT = 60
 

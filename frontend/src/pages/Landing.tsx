@@ -4,7 +4,7 @@ import { ArrowRight, Check, ExternalLink, X } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
 import { LanguageSelect } from '../components/LanguageSelect';
-import { Logo } from '../components/Logo';
+import { BrandMark } from '../components/ui/Primitives';
 import { HeardText, SpeakBox } from '../features/careloop/voice';
 import { DEMO_DOCTOR, DEMO_PATIENT, useDemoLogin } from '../features/careloop/DemoGuide';
 import { Heard, TopicResult } from '../features/careloop/types';
@@ -96,7 +96,7 @@ export const Landing: React.FC = () => {
     <div className="min-h-screen bg-white">
       <div className="bg-sky-900 text-white">
         <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <span className="flex items-center gap-2.5 text-xl font-bold"><Logo className="h-8 w-8" /> {t('appTitle')}</span>
+          <span className="flex items-center gap-2.5 text-xl font-bold"><BrandMark /> {t('appTitle')}</span>
           <div className="flex items-center gap-3">
             <LanguageSelect />
             <Link to="/login" className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-sky-800">{t('au_tab_signin')}</Link>
