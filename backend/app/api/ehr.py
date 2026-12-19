@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session
 
+from app.care.remedies import check_new_medicine
 from app.database.session import get_db
 from app.models.clinical import (
     Allergy,
@@ -605,6 +606,15 @@ def review_correction_request(
     return corr
 
 
+def _stop_on_allergy(db: Session, patient_id: uuid.UUID, items, override_reason: str | None) -> list[str]:
+    """Refuses to sign a medicine from a recorded allergy group unless the doctor gives a reason (kept in the audit log)."""
+    allergies = [a for (a,) in db.query(Allergy.allergen).filter(Allergy.patient_id == patient_id, Allergy.is_active.is_(True))]
+    conflicts = [f["doctor_message"] for i in items for f in check_new_medicine(i.medication_name, i.dosage, [], allergies, []) if f["severity"] == "stop"]
+    if conflicts and not override_reason:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=" ".join(conflicts) + " Give a reason to continue.")
+    return conflicts
+
+
 @router.post("/prescriptions", response_model=PrescriptionOut, status_code=status.HTTP_201_CREATED)
 def create_prescription(
     payload: PrescriptionCreate,
@@ -614,6 +624,7 @@ def create_prescription(
     db: Session = Depends(get_db),
 ):
     patient = assert_patient_access(db, user=user, patient_id=payload.patient_id, request=request, require_write=True)
+    overridden = _stop_on_allergy(db, patient.id, payload.items, payload.safety_override_reason)
 
     sig = compute_record_signature({
         "patient_id": str(patient.id),
@@ -665,6 +676,7 @@ def create_prescription(
         action="create_prescription_v1",
         outcome="success",
         ip_address=get_client_ip(request),
+        metadata={"allergy_override": overridden, "override_reason": payload.safety_override_reason} if overridden else None,
     )
     db.commit()
     db.refresh(rx)
@@ -702,6 +714,8 @@ def amend_prescription(
             status_code=status.HTTP_409_CONFLICT,
             detail="Only the current active prescription version can be amended.",
         )
+
+    overridden = _stop_on_allergy(db, original.patient_id, payload.items, payload.safety_override_reason)
 
     # Mark original as amended (preserved immutably) and create a new version row
     original.status = PrescriptionStatus.AMENDED.value
@@ -747,7 +761,11 @@ def amend_prescription(
         action=f"amend_prescription_v{new_version}",
         outcome="success",
         ip_address=get_client_ip(request),
-        metadata={"parent_prescription_id": str(original.id), "reason": payload.amendment_reason},
+        metadata={
+            "parent_prescription_id": str(original.id),
+            "reason": payload.amendment_reason,
+            **({"allergy_override": overridden, "override_reason": payload.safety_override_reason} if overridden else {}),
+        },
     )
     db.commit()
     db.refresh(amended_rx)

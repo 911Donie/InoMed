@@ -19,6 +19,7 @@ get_settings.cache_clear()
 
 from app.database.session import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.seed_care_loop import seed_care_loop_data  # noqa: E402
 from app.services.seed_demo import seed_demo_data  # noqa: E402
 from app.services.seed_features import seed_feature_data  # noqa: E402
 
@@ -46,6 +47,7 @@ def setup_test_db():
     try:
         seed_demo_data(db)
         seed_feature_data(db)
+        seed_care_loop_data(db)
     finally:
         db.close()
     yield

@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, Building2, CheckSquare, ShieldAlert, Users } from 'lucide-react';
+import { Bot, Radar as RadarIcon } from 'lucide-react';
+import { Radar } from '../features/careloop/Radar';
+import { AIEngine } from '../features/rehearsal/AIEngine';
 import { PortalLayout, NavItem } from '../layouts/PortalLayout';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
@@ -49,6 +52,8 @@ export const AdminPortal: React.FC = () => {
     { to: '/admin/users', label: t('userManagement'), icon: <Users className="h-4 w-4" /> },
     { to: '/admin/hospitals', label: t('hospitals'), icon: <Building2 className="h-4 w-4" /> },
     { to: '/admin/security', label: t('securityAudit'), icon: <ShieldAlert className="h-4 w-4" /> },
+    { to: '/admin/ai', label: t('ai_nav'), icon: <Bot className="h-4 w-4" /> },
+    { to: '/admin/radar', label: t('cl_nav_radar'), icon: <RadarIcon className="h-4 w-4" /> },
   ];
 
   return (
@@ -67,6 +72,8 @@ export const AdminPortal: React.FC = () => {
       )}
 
       <Routes>
+        <Route path="radar" element={<Radar />} />
+        <Route path="ai" element={<AIEngine />} />
         <Route
           index
           element={

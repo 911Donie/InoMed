@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, BedDouble, Building2, Calendar, Stethoscope } from 'lucide-react';
+import { Radar as RadarIcon } from 'lucide-react';
+import { Radar } from '../features/careloop/Radar';
 import { PortalLayout, NavItem } from '../layouts/PortalLayout';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
@@ -51,6 +53,7 @@ export const HospitalPortal: React.FC = () => {
     { to: '/hospital/doctors', label: t('hs_nav_doctors'), icon: <Stethoscope className="h-4 w-4" /> },
     { to: '/hospital/admissions', label: t('admissions'), icon: <BedDouble className="h-4 w-4" /> },
     { to: '/hospital/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
+    { to: '/hospital/radar', label: t('cl_nav_radar'), icon: <RadarIcon className="h-4 w-4" /> },
   ];
 
   return (
@@ -62,6 +65,7 @@ export const HospitalPortal: React.FC = () => {
       </div>
 
       <Routes>
+        <Route path="radar" element={<Radar />} />
         <Route
           index
           element={

@@ -1,15 +1,13 @@
-from abc import ABC, abstractmethod
 from datetime import date, datetime, timedelta, timezone
 import re
 from typing import Any
 
-import httpx
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.ai import service, tasks
 from app.models.care_and_ai import EducationArticle
 from app.models.clinical import (
     Allergy,
@@ -43,7 +41,6 @@ def disclaimer_for(language: str) -> str:
     return {"ta": MEDICAL_DISCLAIMER_TA, "hi": MEDICAL_DISCLAIMER_HI}.get(language, MEDICAL_DISCLAIMER_EN)
 
 
-_LANGUAGE_NAMES = {"en": "English", "ta": "Tamil", "hi": "Hindi"}
 
 _EMERGENCY_PATTERNS = [
     r"\bchest pain\b",
@@ -76,22 +73,7 @@ _INJECTION_PATTERNS = [
 ]
 
 
-class LLMProvider(ABC):
-    name: str
-
-    @abstractmethod
-    def synthesize_educational_reply(
-        self,
-        *,
-        question: str,
-        language: str,
-        retrieved_sources: list[dict[str, str]],
-        patient_context_summary: str | None,
-    ) -> str:
-        raise NotImplementedError
-
-
-class RuleBasedClinicalProvider(LLMProvider):
+class RuleBasedClinicalProvider:
     name = "rule_based_fallback"
 
     def synthesize_educational_reply(
@@ -154,67 +136,6 @@ class RuleBasedClinicalProvider(LLMProvider):
             note = f"\n\n{prefix}: {patient_context_summary}"
             base += note
         return base
-
-
-class OpenAICompatibleProvider(LLMProvider):
-    name = "openai_compatible"
-
-    def __init__(self, api_key: str, base_url: str, model: str) -> None:
-        self.api_key = api_key
-        self.base_url = base_url.rstrip("/")
-        self.model = model or "gpt-4o-mini"
-
-    def synthesize_educational_reply(
-        self,
-        *,
-        question: str,
-        language: str,
-        retrieved_sources: list[dict[str, str]],
-        patient_context_summary: str | None,
-    ) -> str:
-        sources_text = "\n".join(f"- {s['title']} ({s['citation']}): {s['excerpt']}" for s in retrieved_sources)
-        system_prompt = (
-            "You are UnifiedCare AI, an educational healthcare assistant. Never diagnose diseases, "
-            "never prescribe or alter medication dosages, never fabricate facts, cite provided sources only, "
-            "and communicate uncertainty clearly."
-        )
-        user_prompt = (
-            f"Language: {_LANGUAGE_NAMES.get(language, 'English')}\n"
-            f"Approved Sources:\n{sources_text or 'None'}\n"
-            f"Patient Context: {patient_context_summary or 'None provided'}\n"
-            f"Question: {question}"
-        )
-        try:
-            resp = httpx.post(
-                f"{self.base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json={
-                    "model": self.model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    "temperature": 0.2,
-                },
-                timeout=12.0,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            return data["choices"][0]["message"]["content"]
-        except Exception:
-            return RuleBasedClinicalProvider().synthesize_educational_reply(
-                question=question,
-                language=language,
-                retrieved_sources=retrieved_sources,
-                patient_context_summary=patient_context_summary,
-            )
-
-
-def get_llm_provider() -> LLMProvider:
-    settings = get_settings()
-    if settings.AI_PROVIDER == "openai_compatible" and settings.AI_API_KEY and settings.AI_API_BASE_URL:
-        return OpenAICompatibleProvider(settings.AI_API_KEY, settings.AI_API_BASE_URL, settings.AI_MODEL_NAME)
-    return RuleBasedClinicalProvider()
 
 
 def build_traceable_ehr_summary(db: Session, patient: Patient) -> dict[str, Any]:
@@ -720,6 +641,7 @@ def answer_healthcare_assistant(
     *,
     question: str,
     language: str,
+    user: User,
     patient: Patient | None = None,
 ) -> dict[str, Any]:
     from app.models.features import DiseasePreventionGuide
@@ -843,13 +765,21 @@ def answer_healthcare_assistant(
         if latest_vital and latest_vital.systolic_bp and latest_vital.diastolic_bp:
             patient_ctx = f"Latest recorded BP: {latest_vital.systolic_bp}/{latest_vital.diastolic_bp} mmHg ({latest_vital.measured_at.date().isoformat()})."
 
-    provider = get_llm_provider()
-    reply = provider.synthesize_educational_reply(
-        question=question,
-        language=language,
-        retrieved_sources=retrieved,
-        patient_context_summary=patient_ctx,
-    )
+    # With an AI engine on, the same approved sources are put into a direct answer. It may only use those sources.
+    reply, used, engine = None, retrieved, None
+    if retrieved:
+        listed = "\n\n".join(f"[{i}] {x['title']}\n{x['excerpt']}" for i, x in enumerate(retrieved, 1))
+        got = service.ask(
+            db, feature="assistant", user=user, patient=patient, system=tasks.assistant_prompt(language), answer_type=tasks.GroundedAnswer,
+            text=f"<sources>\n{listed}\n</sources>\n<question>{question}</question>",
+        )
+        cited = [retrieved[n - 1] for n in dict.fromkeys(got.value.used_sources) if 1 <= n <= len(retrieved)] if got.value else []
+        if got.value and got.value.answered and got.value.reply.strip() and cited:
+            reply, used, engine = got.value.reply.strip(), cited, got.engine
+    if reply is None:
+        reply = RuleBasedClinicalProvider().synthesize_educational_reply(
+            question=question, language=language, retrieved_sources=retrieved, patient_context_summary=patient_ctx,
+        )
     if symptom_hint and patient is not None:
         reply += {
             "ta": "\n\nஉங்களுக்கு அறிகுறிகள் இருந்தால், 'அறிகுறி கண்காணிப்பு' பக்கத்தில் பதிவு செய்யுங்கள் — தேவைப்பட்டால் உங்கள் மருத்துவருக்கு தானாகத் தெரிவிக்கப்படும்.",
@@ -859,10 +789,11 @@ def answer_healthcare_assistant(
     return {
         "reply": reply,
         "intent": "education",
-        "provider": provider.name,
+        "provider": engine or RuleBasedClinicalProvider.name,
+        "engine": engine,
         "emergency_escalated": False,
         "prompt_injection_blocked": False,
-        "sources": [{"title": s["title"], "citation": s["citation"]} for s in retrieved],
+        "sources": [{"title": s["title"], "citation": s["citation"]} for s in used],
         "suggested_actions": suggested_actions,
         "disclaimer": disclaimer,
     }

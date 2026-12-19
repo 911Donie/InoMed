@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Activity, Lock, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Lock, ShieldCheck, Stethoscope, UserCheck } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { roleHomePath, useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { Alert, Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
 import { LanguageSelect } from '../components/LanguageSelect';
+import { Logo } from '../components/Logo';
 
 const DEMO_ACCOUNTS = [
   { labelKey: 'au_demo_patient', email: 'patient.demo@unifiedcare.example', role: 'patient' },
@@ -162,18 +163,16 @@ export const AuthPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-teal-50 px-4 py-8">
+    <div className="min-h-screen bg-slate-50 px-4 py-8">
       <div className="mx-auto max-w-5xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-700 text-white shadow">
-              <Activity className="h-6 w-6" />
-            </div>
+          <Link to="/" className="flex items-center gap-3">
+            <Logo className="h-10 w-10 text-sky-700" />
             <div>
               <h1 className="text-xl font-bold text-slate-900">{t('appTitle')}</h1>
-              <p className="text-xs text-slate-600">{t('tagline')}</p>
+              <p className="text-sm text-slate-600">{t('tagline')}</p>
             </div>
-          </div>
+          </Link>
           <LanguageSelect className="shadow-sm" />
         </div>
 
@@ -336,15 +335,15 @@ export const AuthPage: React.FC = () => {
               </div>
             </Card>
 
-            <Card className="bg-slate-900 text-white">
-              <div className="flex items-center gap-2 text-teal-300">
+            <Card>
+              <div className="flex items-center gap-2 text-teal-700">
                 <ShieldCheck className="h-5 w-5" />
                 <h3 className="text-sm font-bold">{t('au_security_title')}</h3>
               </div>
-              <ul className="mt-2.5 space-y-1.5 text-xs text-slate-300">
-                <li className="flex items-center gap-2"><UserCheck className="h-3.5 w-3.5 text-sky-400" /> {t('au_security_hashing')}</li>
-                <li className="flex items-center gap-2"><Stethoscope className="h-3.5 w-3.5 text-teal-400" /> {t('au_security_records')}</li>
-                <li className="flex items-center gap-2"><Lock className="h-3.5 w-3.5 text-amber-300" /> {t('au_security_storage')}</li>
+              <ul className="mt-2.5 space-y-1.5 text-sm text-slate-700">
+                <li className="flex items-center gap-2"><UserCheck className="h-4 w-4 shrink-0 text-sky-700" /> {t('au_security_hashing')}</li>
+                <li className="flex items-center gap-2"><Stethoscope className="h-4 w-4 shrink-0 text-teal-700" /> {t('au_security_records')}</li>
+                <li className="flex items-center gap-2"><Lock className="h-4 w-4 shrink-0 text-amber-600" /> {t('au_security_storage')}</li>
               </ul>
             </Card>
           </div>

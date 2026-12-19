@@ -21,6 +21,9 @@ npm-debug.log*
 .env.local
 .env.*.local
 
+# Development key that encrypts saved files and AI keys
+.dev_encryption_key
+
 # Private Local Storage (never commit patient/demo uploaded binaries)
 storage/private/*
 !storage/private/.gitkeep

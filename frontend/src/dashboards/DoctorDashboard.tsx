@@ -11,8 +11,11 @@ import {
   ClipboardList,
   Clock,
   FilePlus,
+  CalendarCheck,
   MessageSquare,
+  ListChecks,
   Pill,
+  Radar as RadarIcon,
   ShieldAlert,
   Users,
 } from 'lucide-react';
@@ -34,6 +37,11 @@ import { AppointmentRow, PatientEHR, PrescriptionItem, RiskIndicator, SymptomLog
 import { Alert, Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { AttachMeetLink, FollowUpForm, PatientMonitoringCard, SymptomAlerts } from '../features/DoctorFeatures';
 import { PreventionLibrary } from '../features/PreventionLibrary';
+import { CarePulse } from '../features/careloop/CarePulse';
+import { Radar } from '../features/careloop/Radar';
+import { PulseRow } from '../features/careloop/types';
+import { SafetyCheck } from '../features/careloop/SafetyCheck';
+import { Rehearsal, RehearsalReview } from '../features/rehearsal/Rehearsal';
 import { AppointmentMeta, apiError, drName } from '../features/common';
 
 type SlotName = 'morning' | 'afternoon' | 'evening' | 'night';
@@ -69,7 +77,7 @@ export const DoctorPortal: React.FC = () => {
 
   const isVerified = user?.doctor_verification_status === 'approved';
   const location = useLocation();
-  const hidePatientSelector = /^\/doctor\/(symptoms|prevention)/.test(location.pathname);
+  const hidePatientSelector = /^\/doctor\/?$|^\/doctor\/(symptoms|prevention|radar|availability|rehearsal)/.test(location.pathname);
   const [search, setSearch] = useState('');
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -80,7 +88,14 @@ export const DoctorPortal: React.FC = () => {
     queryFn: async () => (await api.get('/doctors/me/patients', { params: search ? { search } : {} })).data,
   });
 
-  const activePatientId = selectedPatientId || patients[0]?.id || null;
+  const { data: pulse } = useQuery<PulseRow[]>({
+    queryKey: ['care-pulse'],
+    enabled: isVerified,
+    queryFn: async () => (await api.get('/doctors/me/care-pulse')).data,
+  });
+
+  // Until the doctor picks someone, every screen opens on the patient who needs them most
+  const activePatientId = selectedPatientId || (!search && pulse?.[0]?.patient_id) || patients[0]?.id || null;
 
   const { data: ehr } = useQuery<PatientEHR>({
     queryKey: ['doctor-patient-ehr', activePatientId],
@@ -143,6 +158,8 @@ export const DoctorPortal: React.FC = () => {
   const [medSlots, setMedSlots] = useState<SlotName[]>(['morning']);
   const [medSideEffects, setMedSideEffects] = useState('');
   const [medPrecautions, setMedPrecautions] = useState('');
+  const [rxOverride, setRxOverride] = useState('');
+  const [amendOverride, setAmendOverride] = useState<string | null>(null);
 
   const [amendRxId, setAmendRxId] = useState<string | null>(null);
   const [amendReason, setAmendReason] = useState('');
@@ -165,14 +182,17 @@ export const DoctorPortal: React.FC = () => {
   const [msgBody, setMsgBody] = useState('');
 
   const navItems: NavItem[] = [
-    { to: '/doctor', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
+    { to: '/doctor', label: t('cl_nav_pulse'), icon: <ListChecks className="h-4 w-4" />, end: true },
+    { to: '/doctor/patient', label: t('cl_nav_patient'), icon: <Activity className="h-4 w-4" />, group: t('cl_grp_patients') },
     { to: '/doctor/ehr', label: t('clinicalWorkspace'), icon: <ClipboardList className="h-4 w-4" /> },
     { to: '/doctor/prescriptions', label: t('prescriptions'), icon: <Pill className="h-4 w-4" /> },
+    { to: '/doctor/rehearsal', label: t('rh_nav_review'), icon: <CalendarCheck className="h-4 w-4" /> },
     { to: '/doctor/ai-review', label: t('dr_nav_ai_review'), icon: <Bot className="h-4 w-4" /> },
     { to: '/doctor/symptoms', label: t('symptomAlerts'), icon: <BellRing className="h-4 w-4" /> },
     { to: '/doctor/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
-    { to: '/doctor/prevention', label: t('preventionReview'), icon: <BookOpenCheck className="h-4 w-4" /> },
     { to: '/doctor/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
+    { to: '/doctor/radar', label: t('cl_nav_radar'), icon: <RadarIcon className="h-4 w-4" />, group: t('cl_grp_community') },
+    { to: '/doctor/prevention', label: t('preventionReview'), icon: <BookOpenCheck className="h-4 w-4" /> },
     { to: '/doctor/availability', label: t('availability'), icon: <Clock className="h-4 w-4" /> },
   ];
 
@@ -242,8 +262,11 @@ export const DoctorPortal: React.FC = () => {
       {!hidePatientSelector && patientSelector}
 
       <Routes>
+        <Route index element={<CarePulse selectedId={selectedPatientId} onSelect={setSelectedPatientId} />} />
+        <Route path="radar" element={<Radar canPublish />} />
+        <Route path="rehearsal" element={<RehearsalReview />} />
         <Route
-          index
+          path="patient"
           element={
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -301,8 +324,8 @@ export const DoctorPortal: React.FC = () => {
                             <YAxis tick={{ fontSize: 11 }} />
                             <Tooltip />
                             <Legend />
-                            <Line type="monotone" dataKey="systolic" name={t('dr_systolic_bp')} stroke="#0369a1" strokeWidth={2} />
-                            <Line type="monotone" dataKey="glucose" name={t('dr_glucose')} stroke="#d97706" strokeWidth={2} />
+                            <Line type="monotone" dataKey="systolic" name={t('dr_systolic_bp')} stroke="#4f5bc4" strokeWidth={2} />
+                            <Line type="monotone" dataKey="glucose" name={t('dr_glucose')} stroke="#b37800" strokeWidth={2} strokeDasharray="6 3" />
                           </LineChart>
                         </ResponsiveContainer>
                       </div>
@@ -506,6 +529,7 @@ export const DoctorPortal: React.FC = () => {
                           patient_id: ehr.patient.id,
                           diagnosis_reference: rxDiagnosis,
                           instructions: rxNotes,
+                          safety_override_reason: rxOverride.trim() || null,
                           items: [
                             {
                               medication_name: medName,
@@ -521,6 +545,8 @@ export const DoctorPortal: React.FC = () => {
                           ],
                         });
                         setMedName('');
+                        setRxOverride('');
+                        ['care-pulse', 'care-loop', 'safety-check'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
                         setMedDosage('');
                         setRxDiagnosis('');
                         setRxNotes('');
@@ -537,6 +563,12 @@ export const DoctorPortal: React.FC = () => {
                     <Input label={t('dr_diagnosis_reference')} required value={rxDiagnosis} onChange={(e) => setRxDiagnosis(e.target.value)} />
                     <Input label={t('dr_medication_name')} required value={medName} onChange={(e) => setMedName(e.target.value)} />
                     <Input label={t('dr_dosage')} required value={medDosage} onChange={(e) => setMedDosage(e.target.value)} placeholder={t('dr_dosage_ph')} />
+                    <SafetyCheck
+                      patientId={ehr.patient.id}
+                      items={[{ medication_name: medName, dosage: medDosage }]}
+                      reason={rxOverride}
+                      onReason={setRxOverride}
+                    />
                     <Input label={t('dr_frequency')} required value={medFreq} onChange={(e) => setMedFreq(e.target.value)} />
                     <Input label={t('dr_duration_days')} type="number" required value={medDays} onChange={(e) => setMedDays(e.target.value)} />
                     <Input label={t('purpose')} value={medPurpose} onChange={(e) => setMedPurpose(e.target.value)} placeholder={t('dr_purpose_ph')} />
@@ -569,7 +601,13 @@ export const DoctorPortal: React.FC = () => {
                   </form>
                 </Card>
 
-                <div className="space-y-3 lg:col-span-2">
+                <div className="min-w-0 space-y-3 lg:col-span-2">
+                  <Rehearsal
+                    patientId={ehr.patient.id}
+                    patientName={ehr.patient.full_name}
+                    item={{ medication_name: medName, dosage: medDosage, frequency: medFreq, duration_days: Number(medDays) || 30, food_timing: medFood || null, timing_slots: medSlots.length ? medSlots : null }}
+                    onSlots={(s) => setMedSlots(s as SlotName[])}
+                  />
                   {ehr.prescriptions.map((rx) => (
                     <Card key={rx.id}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -623,17 +661,23 @@ export const DoctorPortal: React.FC = () => {
                             await api.post(`/prescriptions/${amendRxId}/amend`, {
                               amendment_reason: amendReason,
                               items: amendItems,
+                              safety_override_reason: amendOverride?.trim() || null,
                             });
                             setAmendRxId(null);
                             setAmendReason('');
+                            setAmendOverride(null);
                             setFeedback(t('dr_fb_rx_amended'));
                             qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
                           } catch (err: any) {
                             setFeedback(apiError(err, t('dr_err_amend_rejected')));
+                            if (err.response?.status === 409) setAmendOverride((r) => r ?? '');
                           }
                         }}
                       >
                         <Input label={t('dr_amend_reason')} required value={amendReason} onChange={(e) => setAmendReason(e.target.value)} />
+                        {amendOverride !== null && (
+                          <Input id="amend-override" label={t('cl_sc_reason')} minLength={5} value={amendOverride} onChange={(e) => setAmendOverride(e.target.value)} />
+                        )}
                         {amendItems.map((it, idx) => {
                           const set = (patch: Partial<EditableItem>) =>
                             setAmendItems((prev) => prev.map((p, j) => (j === idx ? { ...p, ...patch } : p)));

@@ -117,12 +117,9 @@ def query_ai_assistant(
     elif user.role == UserRole.PATIENT.value:
         patient = db.query(Patient).filter(Patient.user_id == user.id).first()
 
-    return answer_healthcare_assistant(
-        db,
-        question=payload.question,
-        language=payload.language,
-        patient=patient,
-    )
+    answer = answer_healthcare_assistant(db, question=payload.question, language=payload.language, user=user, patient=patient)
+    db.commit()  # keeps the AI usage row, if an engine was asked
+    return answer
 
 
 # ---------------- PREVENTIVE CARE PLANS ----------------
