@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session
 
-from app.care.remedies import check_new_medicine
+from app.care.interactions import check_new_medicine
 from app.api.features import derive_slots
 from app.database.session import get_db
 from app.models.clinical import (
@@ -611,7 +611,7 @@ def review_correction_request(
 def _stop_on_allergy(db: Session, patient_id: uuid.UUID, items, override_reason: str | None) -> list[str]:
     """Refuses to sign a medicine from a recorded allergy group unless the doctor gives a reason (kept in the audit log)."""
     allergies = [a for (a,) in db.query(Allergy.allergen).filter(Allergy.patient_id == patient_id, Allergy.is_active.is_(True))]
-    conflicts = [f["doctor_message"] for i in items for f in check_new_medicine(i.medication_name, i.dosage, [], allergies, []) if f["severity"] == "stop"]
+    conflicts = [f["doctor_message"] for i in items for f in check_new_medicine(i.medication_name, i.dosage, [], allergies) if f["severity"] == "stop"]
     if conflicts and not override_reason:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=" ".join(conflicts) + " Give a reason to continue.")
     return conflicts

@@ -28,7 +28,7 @@ MediBridge is a full-stack, security-first healthcare portal connecting **Patien
 | **Medicine details** (`/patient/medicines`) | Today's doses by time slot (morning/afternoon/evening/night), mark taken or skipped, 7-day adherence, purpose, food timing, side effects, precautions | Adds purpose, food timing, dose times, side effects and precautions when prescribing; sees the patient's adherence |
 | **Disease prevention library** (`/patient/prevention`, `/doctor/prevention`) | Sees **only doctor-approved** guides (cold, flu, dengue, diabetes, hypertension, ...) in EN/TA/HI | Writes guides (start as *pending review*), approves, unpublishes or archives them |
 | **Symptom tracker** (`/patient/symptoms`, `/doctor/symptoms`) | Logs symptom, severity 0–10, temperature, onset; gets instant rule-based advice | Gets a notification when a log is *attention* or worse; responds, or schedules a follow-up from the alert |
-| **Chat assistant** (`/patient/assistant`) | Chat UI in EN/TA/HI; answers from approved guides and articles, answers "my medicines / next appointment / my allergies", escalates emergencies | — |
+| **Health Chatbot** (`/patient/assistant`) | Chat UI in EN/TA/HI. Health questions and small talk are answered by the AI engine and model the administrator chose, or by built-in notes and approved guides without one. Doses, appointments, readings and reports come from the patient's record. Emergencies are escalated | — |
 | **Follow-ups over Google Meet** (`/doctor/appointments`) | "Join Google Meet" button on video appointments | Suggested mode and urgency based on recent symptoms; Meet link created automatically or pasted by the doctor |
 | **Notifications** | Bell with unread count, mark one or all as read | Same |
 | **Printables** | Prescription print-out and an Emergency Health Card (blood group, allergies, conditions, medicines, emergency contact) | — |
@@ -39,22 +39,21 @@ MediBridge is a full-stack, security-first healthcare portal connecting **Patien
 
 ## The Care Loop
 
-**The doctor explained it. Did the patient understand it?** These modules look after the time between two visits. For a walkthrough and answers to likely questions, see [docs/DEMO.md](docs/DEMO.md).
+**What happens to a patient between two visits?** These modules look after that time. For a walkthrough and answers to likely questions, see [docs/DEMO.md](docs/DEMO.md).
 
 | Step | Patient | Doctor |
 |---|---|---|
 | **Rehearse** (`/patient/my-day`, `/doctor/prescriptions`) | Describes an ordinary day: sleep, meals, work, tea, fasts | Sees how many doses of the draft fit that day, what gets in the way, and whether another time fits better. Can practise the explanation with a simulated patient |
-| **Understand** (`/patient/say-it-back`) | Says in their own words how they take a medicine. The app highlights what it understood, compares it with the signed prescription, explains only what was wrong and asks again | Sees what the patient said next to what the prescription says, and can ask for a repeat |
-| **Stay safe** (`/patient/remedies`, `/doctor/prescriptions`) | Tells the app about kashayam, juices and supplements; learns whether one clashes with a medicine | Allergy, duplicate, medicine and home-remedy checks while typing a prescription. Overriding an allergy needs a reason, which is audited |
-| **Notice** (`/patient/symptoms`) | Says how they feel. The words become a structured report that the patient confirms. Can also check whether a strip is the prescribed medicine (`/patient/strip-check`) | Sees when a symptom began after a medicine known to cause it, with the Naranjo scale started |
+| **Stay safe** (`/patient/strip-check`, `/doctor/prescriptions`) | Checks whether a strip is the prescribed medicine | Allergy, duplicate and medicine checks while typing a prescription. Overriding an allergy needs a reason, which is audited |
+| **Notice** (`/patient/symptoms`) | Says how they feel. The words become a structured report that the patient confirms. | Sees when a symptom began after a medicine known to cause it, with the Naranjo scale started |
 | **Act** (`/doctor`) | Gets the reply and the follow-up | Care Pulse: one ordered list of patients, with every reason shown |
-| **Protect the district** (`/doctor/radar`) | Gets approved prevention steps when illness rises nearby | Compares the last 7 days with the 4 weeks before, per district. Counts under 5 are hidden |
+| **Protect the district** (`/hospital/radar`, `/admin/radar`) | — | For hospitals and administrators: compares the last 7 days with the 4 weeks before, per district. Counts under 5 are hidden |
 
 How it works, in `backend/app/care/`:
 
 - `language.py` reads Tamil, Hindi and English, including Tamil and Hindi typed in English letters, with written patterns. These make no model call, so the app runs without an AI key. An AI engine can add what the patterns missed (see [AI engine](#ai-engine)).
-- `teachback.py` builds questions and explanations from the prescription itself. After two wrong answers on a topic, the doctor is told.
-- `remedies.py` holds the interaction rules. Each has a severity, an evidence grade and a source.
+- `instructions.py` states what a prescription line asks of the patient and compares a spoken explanation with it.
+- `interactions.py` holds the allergy, duplicate and medicine rules. Each has a severity and a source.
 - `side_effects.py` links symptoms to medicines by timing and listed effects. It fills in only the Naranjo answers the record supports.
 - `rehearsal.py` places each dose on each day of the course and checks it against sleep, meals, work, tea, weekly fasts and Ramadan. It suggests another time only for medicines where the rules allow it, never for medicines that can drop blood sugar.
 - `explain.py` checks what the doctor says in practice against the draft, and gives the simulated patient's answer when no AI engine is on.
@@ -64,7 +63,7 @@ How it works, in `backend/app/care/`:
 
 **Was the rehearsal right?** `/doctor/rehearsal` repeats the last 14 days and sets them against the doses patients ticked off. The demo numbers are invented, so they show the method and prove nothing.
 
-**Limits.** MediBridge does not diagnose and never tells a patient to stop a prescribed medicine. It has not been tested in a clinic. The remedy list is short and needs review by a pharmacist. District counts in the demo are synthetic. Speech is turned into text by the browser, which may use its own online service; MediBridge receives only the text.
+**Limits.** MediBridge does not diagnose and never tells a patient to stop a prescribed medicine. It has not been tested in a clinic. The list of medicine rules is short and needs review by a pharmacist. District counts in the demo are synthetic. Speech is turned into text by the browser, which may use its own online service; MediBridge receives only the text.
 
 ### AI engine
 
@@ -79,14 +78,14 @@ Keys can also be set on the server as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `
 | Use | What the engine does | What the rules still decide |
 |---|---|---|
 | Simulated patient | Answers the doctor who practises an explanation | Which points were clear, missing or wrong |
-| Listening | Finds meaning the patterns missed in say-it-back, check-ins and My day | Whether the answer is right, and the triage level |
+| Listening | Finds meaning the patterns missed in check-ins and My day | The triage level |
 | Strip photos | Reads the label | Whether the strip matches, has expired or clashes with an allergy |
-| Health assistant | Writes an answer from approved guides, articles and the built-in health notes. It gets the question, not the patient's record | Emergencies, answers about the patient's own record, and which sources it may use |
+| Health Chatbot | Answers the question, using matching approved guides and health notes as sources. It gets the question and the patient's earlier questions, not the record. An answer from general knowledge is labelled as such | Emergencies and answers about the patient's own record. An answer that names a source it was not given, or an amount of medicine nobody mentioned, is dropped |
 | Report summary | Writes the summary in AI & Report Review | Which values are abnormal and which conditions to look at. A summary with a number that is not in the record is dropped |
 
 - A patient's information is sent only if the patient agreed on the consent page. Names, phone numbers, emails and record numbers are removed from text first. Photos cannot be cleaned this way, so the app asks patients to keep names and faces out of the picture.
-- In say-it-back and check-ins, the engine must quote the patient's exact words. Anything it cannot quote is dropped.
-- If the engine is off, slow, over its limit or wrong, the built-in rules answer.
+- In check-ins, the engine must quote the patient's exact words. Anything it cannot quote is dropped.
+- If the engine is off, slow, over its limit or wrong, the built-in rules answer. The chatbot says so, and tells patients who have not agreed where they can.
 - With Claude, a request the model declines may be answered by another Claude model (the `fallbacks` setting in `backend/app/ai/providers.py`).
 - Usage logs hold counts, tokens and time, never questions or answers.
 - What each provider does with the data depends on your agreement with it. Check this before using real patient data.
@@ -96,10 +95,8 @@ Keys can also be set on the server as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `
 - WHO, [about half of patients in developed countries take long-term medicine as prescribed](https://www.who.int/news/item/01-07-2003-failure-to-take-prescribed-medicine-for-chronic-diseases-is-a-massive-world-wide-problem)
 - [TIME trial](https://pubmed.ncbi.nlm.nih.gov/36240838/): blood pressure tablets in the evening or the morning gave similar outcomes
 - Kessels 2003, [Patients' memory for medical information](https://pmc.ncbi.nlm.nih.gov/articles/PMC539473): 40–80% is forgotten immediately
-- [Review of teach-back](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8508113/) and [a second review](https://pmc.ncbi.nlm.nih.gov/articles/PMC6590951); study quality varies
-- [Telling a physician about complementary medicine](https://www.frontiersin.org/articles/10.3389/fmed.2025.1657005/full): 23–37% worldwide
 - [Naranjo scale](https://ncbi.nlm.nih.gov/books/NBK548069/bin/Naranjoassessment.pdf)
-- Sources for each remedy and medicine rule are linked in the app and in `remedies.py`
+- Sources for each medicine rule are linked in the app and in `interactions.py`
 
 ---
 
@@ -111,7 +108,7 @@ MediBridge/
 │   ├── app/
 │   │   ├── ai/            # AI engines and safeguards, risk engine, summariser, chat assistant, symptom triage
 │   │   ├── api/           # FastAPI routers (auth, admin, ehr, documents, care, ai, ai_engine, features, care_loop, rehearsal)
-│   │   ├── care/          # Care Loop engines: language, rehearsal, teach-back, remedies, side effects, pulse, radar
+│   │   ├── care/          # Care Loop engines: language, rehearsal, instructions, interactions, side effects, pulse, radar
 │   │   ├── core/          # Environment settings
 │   │   ├── database/      # SQLAlchemy 2.0 session & PostgreSQL RLS context
 │   │   ├── models/        # Normalised relational ORM models

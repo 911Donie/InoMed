@@ -1,26 +1,26 @@
-"""Care Loop endpoints: say-it-back, Remedy Guard, check-in, side-effect links, Care Pulse and community radar."""
+"""Care Loop endpoints: prescribing check, check-in, side-effect links, Care Pulse and community radar."""
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from app.ai import service, tasks
-from app.api.features import _active_items, _aware, _doctor_names, _notify, _own_patient, compute_adherence, derive_slots
-from app.care import pulse, radar, teachback
-from app.care.language import SYMPTOMS, find_symptoms, hear_check_in, hear_instructions
-from app.care.remedies import REMEDIES, check_new_medicine, check_remedy, display_drug, find_remedies, worst
+from app.api.features import _active_items, _aware, _doctor_names, _notify, _own_patient, compute_adherence
+from app.care import pulse, radar
+from app.care.interactions import check_new_medicine, display_drug, worst
+from app.care.language import find_symptoms, hear_check_in
 from app.care.side_effects import find_links
 from app.database.session import get_db
-from app.models.care_loop import CommunityAdvisory, CommunityDailyCount, RemedyLog, TeachBackSession
-from app.models.clinical import Allergy, Diagnosis, Medication, Prescription, PrescriptionItem, VitalMeasurement
+from app.models.care_loop import CommunityAdvisory, CommunityDailyCount
+from app.models.clinical import Allergy, Medication, VitalMeasurement
 from app.models.enums import UserRole
 from app.models.features import DiseasePreventionGuide, MedicationDoseLog, SymptomLog
 from app.models.organization import Doctor, Patient
 from app.models.user import User
-from app.schemas.care_loop import AdvisoryCreate, RemedyCreate, SafetyCheckRequest, Spoken, TeachBackAnswer, TeachBackStart
+from app.schemas.care_loop import SafetyCheckRequest, Spoken
 from app.security.permissions import (
     assert_patient_access,
     authorised_patient_ids_for_doctor,
@@ -33,8 +33,6 @@ from app.security.permissions import (
 from app.services.audit import log_audit_event
 
 router = APIRouter(tags=["Care Loop"])
-
-RECHECK_AFTER_DAYS = 14
 
 
 def _now() -> datetime:
@@ -90,294 +88,22 @@ def _side_effect_links(db: Session, patient: Patient, meds: list[dict]) -> list[
     return find_links(meds, symptoms)
 
 
-def _conditions(db: Session, patient: Patient) -> list[str]:
-    return [n for (n,) in db.query(Diagnosis.condition_name).filter(Diagnosis.patient_id == patient.id, Diagnosis.clinical_status == "active")]
-
-
-def _remedies(db: Session, patient: Patient, meds: list[dict], *, include_stopped: bool = False) -> list[dict]:
-    q = db.query(RemedyLog).filter(RemedyLog.patient_id == patient.id)
-    if not include_stopped:
-        q = q.filter(RemedyLog.status == "active")
-    names, conditions = [m["name"] for m in meds], _conditions(db, patient)
-    out = []
-    for r in q.order_by(desc(RemedyLog.created_at)).limit(100):
-        flags = check_remedy(r.remedy_key, names, conditions) if r.status == "active" else []
-        out.append({
-            "id": str(r.id),
-            "name": r.name,
-            "known_as": REMEDIES[r.remedy_key]["label"] if r.remedy_key else None,
-            "how_taken": r.how_taken,
-            "status": r.status,
-            "created_at": r.created_at.isoformat(),
-            "flags": flags,
-            "severity": worst(flags),
-        })
-    return out
-
-
-# ---------------------------------------------------------------- say-it-back
-
-
-def _expected(item: PrescriptionItem) -> dict:
-    return teachback.expected_from(item, derive_slots(item.frequency, item.timing_slots))
-
-
-def _session_view(s: TeachBackSession, item: PrescriptionItem, heard: dict | None = None) -> dict:
-    expected, drug = _expected(item), display_drug(item.medication_name)
-    topics, pending = [], []
-    for topic in expected:
-        r = s.results.get(topic)
-        settled = teachback.is_settled(r)
-        if not settled:
-            pending.append(topic)
-        wrong_before = bool(r) and r["status"] != "understood"
-        topics.append({
-            "topic": topic,
-            "critical": topic in teachback.CRITICAL,
-            "status": r["status"] if r else "open",
-            "via": r["via"] if r else None,
-            "first_said": teachback.describe_answer(topic, r["first_said"]) if r else None,
-            # The right answer is only sent once the patient has answered
-            "teach": teachback.teach(topic, expected, drug) if wrong_before else None,
-        })
-    pending.sort(key=lambda t: (s.results.get(t, {}).get("status") != "reteach", list(expected).index(t)))
-    attempt = s.results.get(pending[0], {}).get("attempts", 0) if pending else 0
-    return {
-        "id": str(s.id),
-        "prescription_item_id": str(item.id),
-        "medicine": drug,
-        "dosage": item.dosage,
-        "status": s.status,
-        "said": heard or (hear_instructions(s.said_text) if s.said_text else None),
-        "topics": topics,
-        "next_question": teachback.build_question(pending[0], expected, drug, f"{s.id}:{attempt}") if pending and s.status != "completed" else None,
-        "first_try_percent": s.first_try_percent,
-        "final_percent": s.final_percent,
-        "needs_attention": s.needs_attention,
-        "completed_at": s.completed_at.isoformat() if s.completed_at else None,
-    }
-
-
-def _own_session(db: Session, patient: Patient, session_id: uuid.UUID) -> tuple[TeachBackSession, PrescriptionItem]:
-    s = db.get(TeachBackSession, session_id)
-    if not s or s.patient_id != patient.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This check was not found.")
-    return s, db.get(PrescriptionItem, s.prescription_item_id)
-
-
-def _finish_if_settled(db: Session, request: Request, user: User, s: TeachBackSession, item: PrescriptionItem) -> None:
-    expected = _expected(item)
-    if not all(teachback.is_settled(s.results.get(t)) for t in expected):
-        return
-    summary = teachback.summarise(s.results, expected)
-    s.status, s.completed_at = "completed", _now()
-    s.first_try_percent, s.final_percent, s.needs_attention = summary["first_try_percent"], summary["final_percent"], summary["needs_attention"]
-    if s.needs_attention:
-        _alert_care_team(db, s.patient_id, "A patient needs a medicine explained again", "A say-it-back check found a misunderstanding. Sign in to see it.", "/doctor")
-    _audit(db, request, user, s.patient_id, "teach_back", s.id, "complete_teach_back", needs_attention=s.needs_attention)
-
-
-def _understanding(db: Session, patient: Patient, meds: list[dict]) -> list[dict]:
-    """Latest say-it-back result for every active medicine."""
-    ids = [m["item"].id for m in meds]
-    sessions: dict = defaultdict(list)
-    if ids:
-        for s in db.query(TeachBackSession).filter(TeachBackSession.patient_id == patient.id, TeachBackSession.prescription_item_id.in_(ids)).order_by(desc(TeachBackSession.created_at)):
-            sessions[s.prescription_item_id].append(s)
-    out = []
-    for m in meds:
-        item, mine = m["item"], sessions[m["item"].id]
-        expected = _expected(item)
-        if not expected:
-            continue
-        done = next((s for s in mine if s.status == "completed"), None)
-        open_one = next((s for s in mine if s.status != "completed"), None)
-        requested = bool(open_one and open_one.requested_by_doctor_id)
-        stale = bool(done) and _aware(done.completed_at) < _now() - timedelta(days=RECHECK_AFTER_DAYS)
-        out.append({
-            "prescription_item_id": str(item.id),
-            "medicine": display_drug(item.medication_name),
-            "dosage": item.dosage,
-            "instruction": teachback.instruction_sentence(item, derive_slots(item.frequency, item.timing_slots)),
-            "state": "requested" if requested else "due" if done is None or stale else "done",
-            "last": _session_view(done, item) if done else None,
-        })
-    return out
-
-
-@router.get("/teach-back/me")
-def my_teach_backs(user: User = Depends(require_roles(UserRole.PATIENT)), db: Session = Depends(get_db)):
-    patient = _own_patient(db, user)
-    return _understanding(db, patient, _medicines(db, patient))
-
-
-@router.post("/teach-back/start", status_code=status.HTTP_201_CREATED)
-def start_teach_back(payload: TeachBackStart, user: User = Depends(require_roles(UserRole.PATIENT)), db: Session = Depends(get_db)):
-    patient = _own_patient(db, user)
-    item = next((m["item"] for m in _medicines(db, patient) if m["item"].id == payload.prescription_item_id), None)
-    if not item or not _expected(item):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This medicine is not part of an active prescription.")
-    s = (
-        db.query(TeachBackSession)
-        .filter(TeachBackSession.patient_id == patient.id, TeachBackSession.prescription_item_id == item.id, TeachBackSession.status != "completed")
-        .order_by(desc(TeachBackSession.created_at))
-        .first()
-    )
-    if not s:
-        s = TeachBackSession(patient_id=patient.id, prescription_item_id=item.id, results={}, is_demo=patient.is_demo)
-        db.add(s)
-    s.status = "in_progress"
-    db.commit()
-    db.refresh(s)
-    return _session_view(s, item)
-
-
-@router.post("/teach-back/{session_id}/say")
-def say_it_back(session_id: uuid.UUID, payload: Spoken, request: Request, user: User = Depends(require_roles(UserRole.PATIENT)), db: Session = Depends(get_db)):
-    patient = _own_patient(db, user)
-    s, item = _own_session(db, patient, session_id)
-    if s.status == "completed" or s.results:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This check already has answers. Please continue with the questions.")
-    heard = hear_instructions(payload.text)
-    by_rules = set(teachback.compare(_expected(item), heard))
-    # The AI is not told what the prescription says, and can only add what it can quote
-    got = service.ask(db, feature="listening", user=user, patient=patient, system=tasks.LISTEN_INSTRUCTIONS, text=f"<patient_words>{heard['text']}</patient_words>", answer_type=tasks.HeardInstructions)
-    added = tasks.merge_instructions(heard, got.value) if got.value else 0
-    results: dict = {}
-    for topic, r in teachback.compare(_expected(item), heard).items():
-        results = teachback.record(results, topic, r["ok"], r["said"], "voice" if topic in by_rules else "ai")
-    s.said_text, s.results, s.status = heard["text"], results, "in_progress"
-    _finish_if_settled(db, request, user, s, item)
-    db.commit()
-    db.refresh(s)
-    return {**_session_view(s, item, heard), "engine": got.engine if added else None}
-
-
-@router.post("/teach-back/{session_id}/answer")
-def answer_teach_back(session_id: uuid.UUID, payload: TeachBackAnswer, request: Request, user: User = Depends(require_roles(UserRole.PATIENT)), db: Session = Depends(get_db)):
-    patient = _own_patient(db, user)
-    s, item = _own_session(db, patient, session_id)
-    expected = _expected(item)
-    if s.status == "completed" or payload.topic not in expected or teachback.is_settled(s.results.get(payload.topic)):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This question has already been settled.")
-    offered = {o["id"] for o in teachback.build_question(payload.topic, expected, "", "")["options"]}
-    if payload.option_id not in offered:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="That is not one of the choices.")
-    correct = payload.option_id == teachback.right_option(payload.topic, expected)
-    s.results = teachback.record(s.results, payload.topic, correct, payload.option_id, "question")
-    _finish_if_settled(db, request, user, s, item)
-    db.commit()
-    db.refresh(s)
-    return {**_session_view(s, item), "answered": payload.topic, "correct": correct}
-
-
-@router.post("/patients/{patient_id}/teach-back-request", status_code=status.HTTP_201_CREATED)
-def request_teach_back(
-    patient_id: uuid.UUID, payload: TeachBackStart, request: Request,
-    doctor: Doctor = Depends(require_verified_doctor), user: User = Depends(get_current_user), db: Session = Depends(get_db),
-):
-    patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=True)
-    item = next((m["item"] for m in _medicines(db, patient) if m["item"].id == payload.prescription_item_id), None)
-    if not item:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This medicine is not part of an active prescription.")
-    existing = (
-        db.query(TeachBackSession)
-        .filter(TeachBackSession.patient_id == patient.id, TeachBackSession.prescription_item_id == item.id, TeachBackSession.status != "completed")
-        .first()
-    )
-    if existing and existing.requested_by_doctor_id:
-        return {"status": "already_requested"}
-    s = existing or TeachBackSession(patient_id=patient.id, prescription_item_id=item.id, results={}, status="requested", is_demo=patient.is_demo)
-    s.requested_by_doctor_id = doctor.id
-    db.add(s)
-    db.flush()
-    _notify(db, patient.user_id, "care_loop", "Your doctor asks you to say it back", "Please take one minute to check a medicine.", "/patient/say-it-back")
-    _audit(db, request, user, patient.id, "teach_back", s.id, "request_teach_back")
-    db.commit()
-    return {"status": "requested"}
-
-
-DEMO_ITEM = PrescriptionItem(medication_name="Amlodipine", dosage="5 mg", frequency="Once daily", duration_days=30, food_timing="after_food", timing_slots=["morning"])
-
-
-@router.post("/public/say-it-back")
-def public_say_it_back(payload: Spoken):
-    """Try-it box on the landing page: a fixed sample prescription, no account, nothing stored."""
-    expected = _expected(DEMO_ITEM)
-    heard = hear_instructions(payload.text)
-    results = teachback.compare(expected, heard)
-    return {
-        "heard": heard,
-        "topics": [
-            {
-                "topic": t,
-                "status": "open" if t not in results else "understood" if results[t]["ok"] else "reteach",
-                "said": teachback.describe_answer(t, results[t]["said"]) if t in results else None,
-                "teach": teachback.teach(t, expected, "Amlodipine") if t in results and not results[t]["ok"] else None,
-            }
-            for t in ("timing", "food", "duration", "missed_dose", "stopping")
-        ],
-    }
-
-
-# ---------------------------------------------------------------- Remedy Guard
-
-
-@router.get("/remedies/me")
-def my_remedies(user: User = Depends(require_roles(UserRole.PATIENT)), db: Session = Depends(get_db)):
-    patient = _own_patient(db, user)
-    return {
-        "remedies": _remedies(db, patient, _medicines(db, patient), include_stopped=True),
-        "suggestions": [{"key": k, "label": v["label"]} for k, v in REMEDIES.items()],
-    }
-
-
-@router.post("/remedies", status_code=status.HTTP_201_CREATED)
-def add_remedy(payload: RemedyCreate, request: Request, user: User = Depends(require_roles(UserRole.PATIENT)), db: Session = Depends(get_db)):
-    patient = _own_patient(db, user)
-    name = payload.name.strip()
-    key = next(iter(find_remedies(name)), None)
-    same = db.query(RemedyLog).filter(RemedyLog.patient_id == patient.id, RemedyLog.status == "active")
-    if any(r.name.lower() == name.lower() or (key and r.remedy_key == key) for r in same):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This remedy is already on your list.")
-    log = RemedyLog(patient_id=patient.id, name=name, remedy_key=key, how_taken=(payload.how_taken or "").strip() or None, is_demo=patient.is_demo)
-    db.add(log)
-    db.flush()
-    view = next(r for r in _remedies(db, patient, _medicines(db, patient)) if r["id"] == str(log.id))
-    told = 0
-    if view["severity"] in ("avoid", "stop"):
-        told = _alert_care_team(db, patient.id, "A home remedy may clash with a medicine", "A patient in your care reported a remedy that needs review. Sign in to see it.", "/doctor")
-    _audit(db, request, user, patient.id, "remedy_log", log.id, "log_remedy", severity=view["severity"], doctors_notified=told)
-    db.commit()
-    return {**view, "doctors_notified": told}
-
-
-@router.post("/remedies/{remedy_id}/stop")
-def stop_remedy(remedy_id: uuid.UUID, request: Request, user: User = Depends(require_roles(UserRole.PATIENT)), db: Session = Depends(get_db)):
-    patient = _own_patient(db, user)
-    log = db.get(RemedyLog, remedy_id)
-    if not log or log.patient_id != patient.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Remedy not found.")
-    log.status, log.stopped_at = "stopped", _now()
-    _audit(db, request, user, patient.id, "remedy_log", log.id, "stop_remedy")
-    db.commit()
-    return {"id": str(log.id), "status": log.status}
+# ---------------------------------------------------------------- prescribing check
 
 
 @router.post("/patients/{patient_id}/safety-check")
 def prescribing_safety_check(patient_id: uuid.UUID, payload: SafetyCheckRequest, request: Request, doctor: Doctor = Depends(require_verified_doctor), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Runs while the doctor types: allergies, active medicines and the remedies the patient has disclosed."""
+    """Runs while the doctor types: allergies and active medicines."""
     patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=False)
     meds = _medicines(db, patient)
     active = [m["name"] for m in meds if m["rx"].id != payload.replaces_prescription_id]
     allergies = [a for (a,) in db.query(Allergy.allergen).filter(Allergy.patient_id == patient.id, Allergy.is_active.is_(True))]
-    remedies = [k for (k,) in db.query(RemedyLog.remedy_key).filter(RemedyLog.patient_id == patient.id, RemedyLog.status == "active", RemedyLog.remedy_key.is_not(None))]
     flags: list[dict] = []
     for i, item in enumerate(payload.items):
         others = [o.medication_name for o in payload.items[:i]]
-        flags += check_new_medicine(item.medication_name, item.dosage, active + others, allergies, remedies)
+        flags += check_new_medicine(item.medication_name, item.dosage, active + others, allergies)
     links = _side_effect_links(db, patient, meds)
-    return {"flags": flags, "severity": worst(flags), "checked": {"medicines": len(active), "allergies": len(allergies), "remedies": len(remedies)}, "possible_side_effects": [l for l in links if l["status"] == "open"]}
+    return {"flags": flags, "severity": worst(flags), "checked": {"medicines": len(active), "allergies": len(allergies)}, "possible_side_effects": [l for l in links if l["status"] == "open"]}
 
 
 # ---------------------------------------------------------------- check-in & side effects
@@ -395,8 +121,16 @@ def parse_check_in(payload: Spoken, user: User = Depends(require_roles(UserRole.
         **heard,
         "engine": got.engine if added else None,
         "onset_date": (_today() - timedelta(days=onset)).isoformat() if onset is not None else None,
-        "remedies": [{"key": k, "label": REMEDIES[k]["label"]} for k in find_remedies(payload.text)],
     }
+
+
+@router.post("/public/check-in")
+def public_check_in(payload: Spoken):
+    """Try-it box on the landing page: an invented patient who began Amlodipine five days ago. No account, nothing stored."""
+    heard = hear_check_in(payload.text)
+    medicine = {"id": "demo", "name": "Amlodipine", "start": _today() - timedelta(days=5), "side_effects": None}
+    said = {"id": "demo", "text": payload.text, "onset": _today() - timedelta(days=heard["onset_days_ago"] or 0), "severity": heard["severity"] or 0, "status": "open"}
+    return {**heard, "link": next(iter(find_links([medicine], [said])), None)}
 
 
 @router.get("/side-effects/me")
@@ -408,7 +142,7 @@ def my_side_effect_links(user: User = Depends(require_roles(UserRole.PATIENT)), 
 # ---------------------------------------------------------------- overview for the patient and the doctor
 
 
-def _facts(db: Session, patient: Patient, meds: list[dict], understanding: list[dict], remedies: list[dict], links: list[dict]) -> list[dict]:
+def _facts(db: Session, patient: Patient, meds: list[dict], links: list[dict]) -> list[dict]:
     facts: list[dict] = []
     open_logs = (
         db.query(SymptomLog)
@@ -422,19 +156,6 @@ def _facts(db: Session, patient: Patient, meds: list[dict], understanding: list[
     live = [l for l in links if l["status"] == "open"]
     if live:
         facts.append({"code": "possible_side_effect", "params": {"symptom": live[0]["symptom"], "medicine": live[0]["medicine"], "days": live[0]["days_after_start"]}})
-    for u in understanding:
-        last = u["last"]
-        if not last:
-            continue
-        missed = [t["topic"] for t in last["topics"] if t["status"] == "needs_help"]
-        risky = [t["topic"] for t in last["topics"] if t["critical"] and t["status"] == "retaught"]
-        if missed:
-            facts.append({"code": "not_understood", "params": {"medicine": u["medicine"], "topic": missed[0]}})
-        elif risky:
-            facts.append({"code": "critical_retaught", "params": {"medicine": u["medicine"], "topic": risky[0]}})
-    for r in remedies:
-        if r["severity"] in ("avoid", "caution"):
-            facts.append({"code": f"remedy_{r['severity']}", "params": {"remedy": r["known_as"] or {"en": r["name"]}, "medicine": r["flags"][0]["against"]}})
     adherence = compute_adherence(db, patient.id, 7)["overall_percent"]
     if adherence is not None:
         last_dose = db.query(func.max(MedicationDoseLog.dose_date)).filter(MedicationDoseLog.patient_id == patient.id).scalar()
@@ -463,10 +184,8 @@ def _facts(db: Session, patient: Patient, meds: list[dict], understanding: list[
 
 def _loop(db: Session, patient: Patient) -> dict:
     meds = _medicines(db, patient)
-    understanding = _understanding(db, patient, meds)
-    remedies = _remedies(db, patient, meds)
     links = _side_effect_links(db, patient, meds)
-    return {"understanding": understanding, "remedies": remedies, "side_effects": links, "pulse": pulse.score(_facts(db, patient, meds, understanding, remedies, links))}
+    return {"side_effects": links, "pulse": pulse.score(_facts(db, patient, meds, links))}
 
 
 @router.get("/care-loop/me")
@@ -566,14 +285,11 @@ def _radar_cells(db: Session) -> dict[tuple[str, str], dict[date, int]]:
 
 
 @router.get("/community/radar")
-def community_radar(user: User = Depends(require_roles(UserRole.DOCTOR, UserRole.HOSPITAL_ADMIN, UserRole.ADMIN)), db: Session = Depends(get_db)):
-    guides = {g.slug: g for g in db.query(DiseasePreventionGuide).filter(DiseasePreventionGuide.slug.in_([s["guide"] for s in radar.SYNDROMES.values()]))}
+def community_radar(user: User = Depends(require_roles(UserRole.HOSPITAL_ADMIN, UserRole.ADMIN)), db: Session = Depends(get_db)):
     cells = []
     for (district, syndrome), daily in _radar_cells(db).items():
-        guide = guides.get(radar.SYNDROMES[syndrome]["guide"])
         cells.append({
             "district": district, "syndrome": syndrome, **radar.assess(daily, _today()),
-            "guide": {"slug": guide.slug, "name": guide.disease_name, "status": guide.status} if guide else None,
         })
     cells.sort(key=lambda c: (c["status"] != "rising", -(c["ratio"] or 0), c["district"]))
     return {
@@ -582,26 +298,3 @@ def community_radar(user: User = Depends(require_roles(UserRole.DOCTOR, UserRole
         "includes_demo_data": db.query(CommunityDailyCount).filter(CommunityDailyCount.is_demo.is_(True)).first() is not None,
         "advisories": _advisories(db, None, everywhere=True),
     }
-
-
-@router.post("/community/advisories", status_code=status.HTTP_201_CREATED)
-def publish_advisory(payload: AdvisoryCreate, request: Request, doctor: Doctor = Depends(require_verified_doctor), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """A person decides, never the detector: a verified doctor publishes, and only with an approved guide."""
-    daily = _radar_cells(db).get((payload.district, payload.syndrome), {})
-    if radar.assess(daily, _today())["status"] != "rising":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="There is no unusual rise in this district right now.")
-    guide = db.query(DiseasePreventionGuide).filter(DiseasePreventionGuide.slug == radar.SYNDROMES[payload.syndrome]["guide"], DiseasePreventionGuide.status == "approved").first()
-    if not guide:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The matching prevention guide must be approved by a doctor first.")
-    active = db.query(CommunityAdvisory).filter(CommunityAdvisory.district == payload.district, CommunityAdvisory.syndrome == payload.syndrome, CommunityAdvisory.expires_at > _now()).first()
-    if active:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A notice for this district is already active.")
-    advisory = CommunityAdvisory(district=payload.district, syndrome=payload.syndrome, guide_id=guide.id, published_by_doctor_id=doctor.id, expires_at=_now() + timedelta(days=14))
-    db.add(advisory)
-    db.flush()
-    people = db.query(Patient.user_id).filter(Patient.district == payload.district).all()
-    for (uid,) in people:
-        _notify(db, uid, "community", "Health notice for your district", "A doctor shared prevention steps for your area.", "/patient")
-    _audit(db, request, user, None, "community_advisory", advisory.id, "publish_advisory", district=payload.district, syndrome=payload.syndrome, notified=len(people))
-    db.commit()
-    return {"id": str(advisory.id), "notified": len(people)}

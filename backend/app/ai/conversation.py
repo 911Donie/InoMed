@@ -586,8 +586,13 @@ def conversational_reply(
         med = _last_medicine_from_history(history[-2:], items)
     if med is not None:
         focused = _medicine_focus(db, patient, med, q, language, local_now)
-        return resp(focused or _medicine_detail(db, patient, med, language, local_now), "medicine_detail", "/patient/medicines",
-                    _l(language, "Open My Medicines", "என் மருந்துகள் திற", "मेरी दवाइयाँ खोलें"), [med.medication_name])
+        # When to take it is the doctor's to say. Anything else about a medicine is also a general question.
+        general = "how_to_take" not in kb.detect_aspects(q) and not re.search(r"\bwhen\b|எப்போது|எப்ப|कब", ql)
+        return {
+            **resp(focused or _medicine_detail(db, patient, med, language, local_now), "medicine_detail", "/patient/medicines",
+                   _l(language, "Open My Medicines", "என் மருந்துகள் திற", "मेरी दवाइयाँ खोलें"), [med.medication_name]),
+            "general_question": general,
+        }
 
     if re.search(P_DOSES_TODAY, ql) and re.search(r"medicine|medication|dose|tablet|pill|take|மருந்து|दवा|खुराक|गोली", ql):
         text, names = _doses_today(db, patient, language, local_now)

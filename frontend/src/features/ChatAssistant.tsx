@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Bot, Send, Siren, Trash2, User } from 'lucide-react';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { api } from '../services/api';
@@ -16,8 +16,13 @@ interface ChatMsg {
   fromRecord?: boolean;
   disclaimer?: string;
   engine?: string | null;
+  /** Small talk needs no note about where the answer comes from */
+  smallTalk?: boolean;
+  /** Why the clinic's AI engine did not write this answer */
+  aiWhy?: string | null;
 }
 
+const SMALL_TALK = ['greeting', 'thanks', 'bye', 'help'];
 const STORAGE_KEY = 'medibridge_chat_history';
 
 const Inline: React.FC<{ text: string }> = ({ text }) => (
@@ -144,9 +149,11 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
           sources: res.data.sources,
           actions: res.data.suggested_actions,
           followUps: res.data.follow_up_suggestions,
-          fromRecord: ['conversation', 'record_lookup'].includes(res.data.provider) && !['greeting', 'thanks', 'bye', 'help'].includes(res.data.intent),
+          fromRecord: ['conversation', 'record_lookup'].includes(res.data.provider) && !SMALL_TALK.includes(res.data.intent),
           disclaimer: res.data.disclaimer,
           engine: res.data.engine,
+          smallTalk: SMALL_TALK.includes(res.data.intent),
+          aiWhy: res.data.ai_why,
         },
       ]);
     } catch (err) {
@@ -225,7 +232,18 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
                     ))}
                   </div>
                 )}
-                {m.engine && <p className="text-xs text-slate-600">{t('ai_chat_by', { engine: m.engine })}</p>}
+                {m.engine && (
+                  <p className="text-xs text-slate-600">
+                    {t(m.smallTalk ? 'ai_chat_plain' : m.sources?.length ? 'ai_chat_by' : 'ai_chat_general', { engine: m.engine })}
+                  </p>
+                )}
+                {m.aiWhy === 'not_allowed' && (
+                  <p className="text-xs text-slate-600">
+                    {t('ai_chat_ask')}{' '}
+                    <Link to="/patient/consent" className="font-medium text-sky-700 underline underline-offset-2">{t('ai_chat_ask_link')}</Link>
+                  </p>
+                )}
+                {m.aiWhy && !['off', 'feature_off', 'not_allowed'].includes(m.aiWhy) && <p className="text-xs text-slate-600">{t('ai_chat_fallback')}</p>}
                 {i === messages.length - 1 && !busy && m.followUps && m.followUps.length > 0 && (
                   <div className="pt-1">
                     <p className="mb-1 text-[11px] text-slate-500">{t('ch_try')}</p>

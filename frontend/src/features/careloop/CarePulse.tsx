@@ -1,15 +1,12 @@
 import React, { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { CalendarPlus, ExternalLink } from 'lucide-react';
 import { useAccessibility } from '../../contexts/AccessibilityContext';
 import { api } from '../../services/api';
 import { Alert, Badge, Button, Card } from '../../components/ui/Primitives';
 import { FollowUpForm } from '../DoctorFeatures';
-import { apiError, dateLocale, districtName } from '../common';
-import { OutcomeBadge } from './SayItBack';
-import { FlagSource, SEVERITY_TONE } from './Remedies';
-import { HeardText } from './voice';
-import { CareLoop, Pulse, PulseReason, PulseRow, SideEffectLink, Understanding } from './types';
+import { dateLocale, districtName } from '../common';
+import { CareLoop, Pulse, PulseReason, PulseRow, SideEffectLink } from './types';
 
 const BAND_TONE = { today: 'red', this_week: 'amber', steady: 'green' } as const;
 
@@ -19,7 +16,7 @@ export const useReasonText = () => {
   return (r: PulseReason) => {
     const vars: Record<string, string | number> = {};
     Object.entries(r.params).forEach(([k, v]) => {
-      vars[k] = k === 'topic' ? t(`cl_topic_${v}`) : v && typeof v === 'object' ? String(pick(v) ?? '') : v;
+      vars[k] = v && typeof v === 'object' ? String(pick(v) ?? '') : v;
     });
     return t(`cl_r_${r.code}`, vars);
   };
@@ -36,67 +33,6 @@ const Reasons: React.FC<{ pulse: Pulse }> = ({ pulse }) => {
         </li>
       ))}
     </ul>
-  );
-};
-
-const UnderstandingPanel: React.FC<{ u: Understanding; patientId: string }> = ({ u, patientId }) => {
-  const { t, pick, language } = useAccessibility();
-  const qc = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-  const missed = u.last?.topics.filter((x) => x.status !== 'understood') ?? [];
-  const ask = async () => {
-    try {
-      await api.post(`/patients/${patientId}/teach-back-request`, { prescription_item_id: u.prescription_item_id });
-      qc.invalidateQueries({ queryKey: ['care-loop', patientId] });
-    } catch (err) {
-      setError(apiError(err, t('cl_err_generic')));
-    }
-  };
-  return (
-    <div className="py-4 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold text-slate-900">
-          {u.medicine} <span className="font-normal text-slate-600">{u.dosage}</span>
-        </p>
-        {u.state === 'requested' ? (
-          <Badge tone="blue">{t('cl_u_requested')}</Badge>
-        ) : (
-          <Button size="sm" variant="outline" onClick={ask}>{t(u.last ? 'cl_u_ask_again' : 'cl_u_ask')}</Button>
-        )}
-      </div>
-      {error && <p className="mt-1 text-sm text-rose-700">{error}</p>}
-      {!u.last && <p className="mt-1 text-sm text-slate-600">{t('cl_u_never')}</p>}
-      {u.last?.said && (
-        <blockquote className="mt-2 text-lg leading-relaxed text-slate-900">
-          “<HeardText heard={u.last.said} />”
-        </blockquote>
-      )}
-      {u.last && (
-        <p className="mt-1 text-sm text-slate-600">
-          {t('cl_u_score', { first: u.last.first_try_percent ?? 0, date: new Date(u.last.completed_at!).toLocaleDateString(dateLocale(language)) })}
-        </p>
-      )}
-      {missed.length > 0 && (
-        <table className="mt-3 w-full text-left text-sm">
-          <thead className="text-slate-600">
-            <tr>
-              <th className="py-1 pr-3 font-medium">{t('cl_u_col_said')}</th>
-              <th className="py-1 pr-3 font-medium">{t('cl_u_col_rx')}</th>
-              <th className="py-1 font-medium">{t('cl_u_col_now')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {missed.map((x) => (
-              <tr key={x.topic} className="border-t border-slate-200 align-top">
-                <td className="py-2 pr-3 text-slate-900">{pick(x.first_said) || '–'}</td>
-                <td className="py-2 pr-3 text-slate-700">{pick(x.teach)}</td>
-                <td className="py-2"><OutcomeBadge status={x.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
   );
 };
 
@@ -176,49 +112,17 @@ const SideEffectRow: React.FC<{ l: SideEffectLink }> = ({ l }) => {
   );
 };
 
-/** Everything that happened to one patient since the last visit. */
-export const PatientLoop: React.FC<{ patientId: string }> = ({ patientId }) => {
-  const { t, pick } = useAccessibility();
+/** Symptoms that began after a medicine known to cause them. Nothing is shown when there are none. */
+const PatientLoop: React.FC<{ patientId: string }> = ({ patientId }) => {
+  const { t } = useAccessibility();
   const { data } = useQuery<CareLoop>({ queryKey: ['care-loop', patientId], queryFn: async () => (await api.get(`/patients/${patientId}/care-loop`)).data });
-  if (!data) return <p className="text-sm text-slate-600">{t('ly_loading')}</p>;
-  const open = data.side_effects.filter((l) => l.status === 'open');
+  const open = data?.side_effects.filter((l) => l.status === 'open') ?? [];
+  if (!open.length) return null;
   return (
-    <div className="space-y-5">
-      <Card>
-        <h3 className="mb-4 text-lg font-bold text-slate-900">{t('cl_p_understanding')}</h3>
-        <div className="divide-y divide-slate-200">
-          {data.understanding.map((u) => <UnderstandingPanel key={u.prescription_item_id} u={u} patientId={patientId} />)}
-        </div>
-        {data.understanding.length === 0 && <p className="text-sm text-slate-600">{t('cl_sib_empty')}</p>}
-      </Card>
-      {open.length > 0 && (
-        <Card>
-          <h3 className="mb-8 text-lg font-bold text-slate-900">{t('cl_p_side_effects')}</h3>
-          <div className="divide-y divide-slate-200">{open.map((l) => <SideEffectRow key={l.symptom_log_id + l.prescription_item_id} l={l} />)}</div>
-        </Card>
-      )}
-      <Card>
-        <h3 className="mb-3 text-lg font-bold text-slate-900">{t('cl_p_remedies')}</h3>
-        {data.remedies.length === 0 && <p className="text-sm text-slate-600">{t('cl_p_remedies_none')}</p>}
-        <ul className="space-y-3">
-          {data.remedies.map((r) => (
-            <li key={r.id}>
-              <p className="flex flex-wrap items-center gap-2 text-base text-slate-900">
-                <strong>{pick(r.known_as) || r.name}</strong>
-                {r.severity && <Badge tone={SEVERITY_TONE[r.severity]}>{t(`cl_sev_${r.severity}`)}</Badge>}
-                {r.how_taken && <span className="text-sm text-slate-600">{r.how_taken}</span>}
-              </p>
-              {r.flags.map((f, i) => (
-                <div key={i}>
-                  <p className="text-sm text-slate-700"><strong>{f.against}:</strong> {f.doctor_message}</p>
-                  <FlagSource flag={f} />
-                </div>
-              ))}
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </div>
+    <Card>
+      <h3 className="mb-8 text-lg font-bold text-slate-900">{t('cl_p_side_effects')}</h3>
+      <div className="divide-y divide-slate-200">{open.map((l) => <SideEffectRow key={l.symptom_log_id + l.prescription_item_id} l={l} />)}</div>
+    </Card>
   );
 };
 

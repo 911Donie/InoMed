@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.care import pulse, radar, side_effects, teachback
+from app.care import instructions, pulse, radar, side_effects
+from app.care.interactions import check_new_medicine
 from app.care.language import hear_check_in, hear_instructions
-from app.care.remedies import check_new_medicine, check_remedy, find_remedies
 
 # ---------------- Hearing how a medicine will be taken ----------------
 
@@ -60,7 +60,7 @@ def test_notices_dangerous_plans_but_respects_negation(said, dangers):
     assert hear_instructions(said)["dangers"] == dangers
 
 
-# ---------------- Teach-back ----------------
+# ---------------- The prescription line, and what was said about it ----------------
 
 
 def _item(**kw):
@@ -69,49 +69,28 @@ def _item(**kw):
 
 
 def test_compare_judges_only_what_was_said():
-    expected = teachback.expected_from(_item(), ["morning"])
+    expected = instructions.expected_from(_item(), ["morning"])
     assert set(expected) == {"purpose", "timing", "food", "duration", "missed_dose", "stopping"}
 
-    partial = teachback.compare(expected, hear_instructions("at night after dinner"))
+    partial = instructions.compare(expected, hear_instructions("at night after dinner"))
     assert partial["timing"]["ok"] is False
     assert partial["food"]["ok"] is True
     assert "duration" not in partial
 
-    both = teachback.compare(expected, hear_instructions("before food or after food, not sure"))
+    both = instructions.compare(expected, hear_instructions("before food or after food, not sure"))
     assert "food" not in both  # contradictory words are asked about, not judged
 
 
 def test_as_needed_medicine_is_not_quizzed_on_schedule():
-    expected = teachback.expected_from(_item(medication_name="Paracetamol", frequency="As needed"), ["morning"])
+    expected = instructions.expected_from(_item(medication_name="Paracetamol", frequency="As needed"), ["morning"])
     assert set(expected) == {"purpose", "food"}
 
 
-def test_every_question_contains_the_right_answer_once_and_never_marks_it():
-    for item, slots in [(_item(), ["morning"]), (_item(duration_days=3, food_timing="with_food"), ["morning", "afternoon", "night"]), (_item(duration_days=1), ["evening"])]:
-        expected = teachback.expected_from(item, slots)
-        for topic in expected:
-            q = teachback.build_question(topic, expected, "X", "seed")
-            ids = [o["id"] for o in q["options"]]
-            assert ids.count(teachback.right_option(topic, expected)) == 1
-            assert len(set(ids)) == len(ids) >= 3
-            assert set(q) == {"topic", "critical", "question", "options"}
-            for o in q["options"]:
-                assert set(o["label"]) == {"en", "ta", "hi"}
-            assert set(teachback.teach(topic, expected, "X")) == {"en", "ta", "hi"}
-
-
-def test_outcomes_first_try_retaught_and_needs_help():
-    r = teachback.record({}, "food", True, "after_food", "voice")
-    r = teachback.record(r, "timing", False, "night", "voice")
-    assert r["timing"]["status"] == "reteach" and not teachback.is_settled(r["timing"])
-    r = teachback.record(r, "timing", True, "morning", "question")
-    assert r["timing"] == {"status": "retaught", "attempts": 2, "first_said": "night", "via": "voice"}
-    r = teachback.record(r, "stopping", False, "stop", "question")
-    r = teachback.record(r, "stopping", False, "half", "question")
-    assert r["stopping"]["status"] == "needs_help"
-    s = teachback.summarise(r, {"food": 1, "timing": 1, "stopping": 1})
-    assert (s["first_try_percent"], s["final_percent"]) == (33, 67)
-    assert s["needs_attention"] and s["risky_topics"] == ["stopping"]
+def test_instruction_sentence_is_complete():
+    assert instructions.instruction_sentence(_item(), ["morning"]) == (
+        "Amlodipine is there to control blood pressure. Take Amlodipine once a day: morning. "
+        "Take Amlodipine after food. Your doctor wrote 30 days of Amlodipine. Take it for the full time."
+    )
 
 
 # ---------------- Check-in by voice or text ----------------
@@ -134,29 +113,16 @@ def test_check_in_parses_three_languages():
     assert hear_check_in("hello there")["symptoms"] == []
 
 
-# ---------------- Remedy Guard ----------------
-
-
-def test_remedy_rules_and_honest_unknowns():
-    assert find_remedies("அதிமதுரம் கஷாயம்") == find_remedies("mulethi ka kadha") == ["liquorice"]
-    flags = check_remedy("liquorice", ["Amlodipine (DEMO)", "Metformin"], [])
-    assert [(f["severity"], f["against"]) for f in flags] == [("avoid", "Amlodipine")]
-    assert flags[0]["source"]["url"].startswith("https://")
-    assert "Amlodipine" in flags[0]["patient_message"]["ta"]
-    assert check_remedy("liquorice", [], ["Essential Hypertension"])[0]["kind"] == "remedy_condition"
-    assert check_remedy("tulsi", ["Amlodipine"], []) == []
-    assert find_remedies("my aunt's secret powder") == []
+# ---------------- Prescribing check ----------------
 
 
 def test_prescribing_checks():
-    allergy = check_new_medicine("Amoxicillin", "500 mg", [], ["Penicillin"], [])
+    allergy = check_new_medicine("Amoxicillin", "500 mg", [], ["Penicillin"])
     assert allergy[0]["severity"] == "stop"
-    assert check_new_medicine("Simvastatin", "40 mg", ["Amlodipine (DEMO)"], [], [])[0]["severity"] == "avoid"
-    assert check_new_medicine("Simvastatin", "20 mg", ["Amlodipine (DEMO)"], [], [])[0]["severity"] == "caution"
-    assert check_new_medicine("Dolo 650", "650 mg", ["Paracetamol"], [], [])[0]["kind"] == "duplicate"
-    undisclosed = check_new_medicine("Telmisartan", "40 mg", [], [], ["liquorice"])
-    assert undisclosed[0]["severity"] == "avoid" and "Liquorice" in undisclosed[0]["doctor_message"]
-    assert check_new_medicine("Cetirizine", "10 mg", ["Amlodipine"], ["Penicillin"], []) == []
+    assert check_new_medicine("Simvastatin", "40 mg", ["Amlodipine (DEMO)"], [])[0]["severity"] == "avoid"
+    assert check_new_medicine("Simvastatin", "20 mg", ["Amlodipine (DEMO)"], [])[0]["severity"] == "caution"
+    assert check_new_medicine("Dolo 650", "650 mg", ["Paracetamol"], [])[0]["kind"] == "duplicate"
+    assert check_new_medicine("Cetirizine", "10 mg", ["Amlodipine"], ["Penicillin"]) == []
 
 
 # ---------------- Side-effect detective ----------------

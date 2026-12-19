@@ -144,22 +144,51 @@ class RuleBasedClinicalProvider:
 
 def _ask_engine(
     db: Session, *, question: str, language: str, user: User, patient: Patient | None, sources: list[dict[str, str]], history: list[dict],
-) -> tuple[str, list[dict[str, str]], str] | None:
-    """(reply, sources it used, engine) from the AI engine the admin chose, or None to use the built-in answer.
+) -> dict[str, Any]:
+    """Asks the engine and model the admin chose. {reply, sources, engine, emergency}, or {why} when the built-in answer has to do.
 
-    It gets the question, the patient's own last questions and the sources, never the patient's record, and it must
-    name a source it used.
+    It gets the question, the patient's own last questions and the sources, never the patient's record.
     """
     listed = "\n\n".join(f"[{i}] {x['title']}\n{x['excerpt']}" for i, x in enumerate(sources, 1))
     earlier = "\n".join(f"- {str(h.get('text', ''))[:500]}" for h in history[-8:] if h.get("role") == "user" and str(h.get("text", "")).strip())
     got = service.ask(
-        db, feature="assistant", user=user, patient=patient, system=tasks.assistant_prompt(language), answer_type=tasks.GroundedAnswer,
-        text=f"<sources>\n{listed}\n</sources>\n" + (f"<earlier_questions>\n{earlier}\n</earlier_questions>\n" if earlier else "") + f"<question>{question}</question>",
+        db, feature="assistant", user=user, patient=patient, system=tasks.assistant_prompt(language), answer_type=tasks.AssistantAnswer,
+        text=(f"<sources>\n{listed}\n</sources>\n" if listed else "") + (f"<earlier_questions>\n{earlier}\n</earlier_questions>\n" if earlier else "") + f"<question>{question}</question>",
     )
-    if not got.value or not got.value.answered or not got.value.reply.strip():
-        return None
-    cited = [sources[n - 1] for n in dict.fromkeys(got.value.used_sources) if 1 <= n <= len(sources)]
-    return (got.value.reply.strip(), cited, got.engine) if cited else None
+    if got.value is None:
+        return {"why": got.why}
+    answer, reply = got.value, got.value.reply.strip()
+    if answer.emergency:
+        return {"emergency": True}
+    # An invented source or an amount of medicine nobody mentioned: the whole answer is dropped
+    if not reply or any(not 1 <= n <= len(sources) for n in answer.used_sources) or tasks.names_a_dose(reply, question, earlier, listed):
+        return {"why": "rejected"}
+    cited = [sources[n - 1] for n in dict.fromkeys(answer.used_sources)]
+    return {"reply": reply, "engine": got.engine, "sources": [{"title": x["title"], "citation": x["citation"]} for x in cited]}
+
+
+def _emergency_answer(language: str, disclaimer: str) -> dict[str, Any]:
+    msg = {
+        "ta": "அவசர மருத்துவ எச்சரிக்கை: உங்கள் அறிகுறிகள் அவசர மருத்துவ உதவியை தேவைப்படுத்தலாம். "
+        "உடனடியாக 108 / 112 அவசர எண்ணை அழைக்கவும் அல்லது அருகிலுள்ள அவசர சிகிச்சை பிரிவுக்குச் செல்லவும். "
+        "சாட்பாட் உரையாடலைத் தொடர வேண்டாம்.",
+        "hi": "आपातकालीन चेतावनी: आपके लक्षण आपात स्थिति के हो सकते हैं। तुरंत 108 / 112 पर कॉल करें "
+        "या नज़दीकी आपातकालीन विभाग जाएँ। चैटबॉट पर निर्भर न रहें।",
+    }.get(
+        language,
+        "EMERGENCY ESCALATION: Your message mentions symptoms that may indicate a medical emergency. "
+        "Please call local emergency services (108 / 112 / 911) or go to the nearest emergency department immediately. "
+        "Do not rely on an automated assistant for urgent symptoms.",
+    )
+    return {
+        "reply": msg,
+        "intent": "emergency",
+        "emergency_escalated": True,
+        "prompt_injection_blocked": False,
+        "sources": [{"title": "Emergency Triage Safety Protocol", "citation": "WHO Emergency Care Guidance"}],
+        "suggested_actions": [],
+        "disclaimer": disclaimer,
+    }
 
 
 def build_traceable_ehr_summary(db: Session, patient: Patient) -> dict[str, Any]:
@@ -698,35 +727,28 @@ def answer_healthcare_assistant(
     # 2. Emergency escalation check
     for pat in _EMERGENCY_PATTERNS:
         if re.search(pat, q_lower):
-            msg = {
-                "ta": "அவசர மருத்துவ எச்சரிக்கை: உங்கள் அறிகுறிகள் அவசர மருத்துவ உதவியை தேவைப்படுத்தலாம். "
-                "உடனடியாக 108 / 112 அவசர எண்ணை அழைக்கவும் அல்லது அருகிலுள்ள அவசர சிகிச்சை பிரிவுக்குச் செல்லவும். "
-                "சாட்பாட் உரையாடலைத் தொடர வேண்டாம்.",
-                "hi": "आपातकालीन चेतावनी: आपके लक्षण आपात स्थिति के हो सकते हैं। तुरंत 108 / 112 पर कॉल करें "
-                "या नज़दीकी आपातकालीन विभाग जाएँ। चैटबॉट पर निर्भर न रहें।",
-            }.get(
-                language,
-                "EMERGENCY ESCALATION: Your message mentions symptoms that may indicate a medical emergency. "
-                "Please call local emergency services (108 / 112 / 911) or go to the nearest emergency department immediately. "
-                "Do not rely on an automated assistant for urgent symptoms.",
-            )
-            return {
-                "reply": msg,
-                "intent": "emergency",
-                "emergency_escalated": True,
-                "prompt_injection_blocked": False,
-                "sources": [{"title": "Emergency Triage Safety Protocol", "citation": "WHO Emergency Care Guidance"}],
-                "suggested_actions": [],
-                "disclaimer": disclaimer,
-            }
+            return _emergency_answer(language, disclaimer)
 
     # 3a. Conversation: small talk, today's doses, a named medicine (with follow-ups like "its side effects?"),
     # doctor & request status, adherence, readings, symptoms
     convo = conversational_reply(
         db, question=question, language=language, patient=patient, history=history, tz_offset_minutes=tz_offset_minutes
     )
+    ask = lambda sources: _ask_engine(db, question=question, language=language, user=user, patient=patient, sources=sources, history=history)
     if convo is not None:
         convo["disclaimer"] = disclaimer
+        about_medicine = convo.pop("general_question", False)
+        if about_medicine or convo["intent"] in ("greeting", "thanks", "bye", "help"):
+            asked = ask([])
+            if asked.get("emergency"):
+                return _emergency_answer(language, disclaimer)
+            if asked.get("engine"):
+                convo.update(provider=asked["engine"], engine=asked["engine"], sources=asked["sources"])
+                # What the doctor wrote about this medicine is added here; it is not sent to the engine
+                heading = {"ta": "உங்கள் மருந்துச்சீட்டிலிருந்து:", "hi": "आपके पर्चे से:"}.get(language, "From your prescription:")
+                convo["reply"] = f"{asked['reply']}\n\n{heading}\n{convo['reply']}" if about_medicine else asked["reply"]
+            else:
+                convo["ai_why"] = asked["why"]
         return convo
 
     suggested_actions: list[dict[str, str]] = []
@@ -757,18 +779,22 @@ def answer_healthcare_assistant(
     asks_prevention = "prevention" in kb_mod.detect_aspects(question)
     kb_resp = knowledge_reply(db, question, language, patient, history)
 
-    # 4. Doctor-approved prevention guides answer prevention questions first (below); otherwise the built-in
-    #    knowledge answers health questions, put into a direct answer by the AI engine when one is on.
-    if kb_resp and not asks_prevention:
+    # 4. The AI engine answers every health question when one is on, with the notes or guides that match as sources.
+    #    Doctor-approved prevention guides come first for prevention questions (below). Without an engine, the notes or
+    #    guides themselves are the answer.
+    def from_notes() -> dict[str, Any]:
         note = kb_resp.pop("personal_note")
-        notes = {**kb_resp["sources"][0], "excerpt": kb_resp.pop("general_text")}
-        asked = _ask_engine(db, question=question, language=language, user=user, patient=patient, sources=[notes], history=history)
-        if asked:
+        asked = ask([{**kb_resp["sources"][0], "excerpt": kb_resp.pop("general_text")}])
+        if asked.get("emergency"):
+            return _emergency_answer(language, disclaimer)
+        if asked.get("engine"):
             # What the patient's own report says is added here; it is not sent to the engine
-            kb_resp["reply"] = f"{note}\n\n{asked[0]}" if note else asked[0]
-            kb_resp["provider"] = kb_resp["engine"] = asked[2]
-        kb_resp["disclaimer"] = disclaimer
-        return kb_resp
+            reply = f"{note}\n\n{asked['reply']}" if note else asked["reply"]
+            kb_resp.update(reply=reply, provider=asked["engine"], engine=asked["engine"], sources=asked["sources"])
+        return {**kb_resp, "ai_why": asked.get("why"), "disclaimer": disclaimer}
+
+    if kb_resp and not asks_prevention:
+        return from_notes()
 
     # 5. Retrieve doctor-approved prevention guides + approved education articles
     tokens = {
@@ -815,9 +841,7 @@ def answer_healthcare_assistant(
     if not retrieved:
         suggested_actions = [a for a in suggested_actions if a["route"] != "/patient/prevention"]
         if kb_resp:
-            kb_resp.pop("personal_note"), kb_resp.pop("general_text")
-            kb_resp["disclaimer"] = disclaimer
-            return kb_resp
+            return from_notes()
 
     patient_ctx = None
     if patient is not None:
@@ -830,9 +854,10 @@ def answer_healthcare_assistant(
         if latest_vital and latest_vital.systolic_bp and latest_vital.diastolic_bp:
             patient_ctx = f"Latest recorded BP: {latest_vital.systolic_bp}/{latest_vital.diastolic_bp} mmHg ({latest_vital.measured_at.date().isoformat()})."
 
-    # With an AI engine on, the same approved sources are put into a direct answer. It may only use those sources.
-    asked = _ask_engine(db, question=question, language=language, user=user, patient=patient, sources=retrieved, history=history) if retrieved else None
-    reply, used, engine = asked or (None, retrieved, None)
+    asked = ask(retrieved)
+    if asked.get("emergency"):
+        return _emergency_answer(language, disclaimer)
+    reply, engine, used = asked.get("reply"), asked.get("engine"), asked.get("sources", retrieved)
     if reply is None:
         reply = RuleBasedClinicalProvider().synthesize_educational_reply(
             question=question, language=language, retrieved_sources=retrieved, patient_context_summary=patient_ctx, history=history,
@@ -848,6 +873,7 @@ def answer_healthcare_assistant(
         "intent": "education",
         "provider": engine or RuleBasedClinicalProvider.name,
         "engine": engine,
+        "ai_why": asked.get("why"),
         "emergency_escalated": False,
         "prompt_injection_blocked": False,
         "sources": [{"title": s["title"], "citation": s["citation"]} for s in used],

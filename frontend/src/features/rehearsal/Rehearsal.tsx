@@ -287,7 +287,6 @@ export const Rehearsal: React.FC<{ patientId: string; patientName: string; item:
                 {t(`rh_n_${n.code}`, {
                   ...n.params,
                   slot: n.params.slot ? t(`slot_${n.params.slot}`).toLowerCase() : '',
-                  topic: n.params.topic ? t(`cl_topic_${n.params.topic}`).toLowerCase() : '',
                   ends: n.params.ends ? date(String(n.params.ends)) : '',
                   visit: n.params.visit ? date(String(n.params.visit)) : '',
                 })}

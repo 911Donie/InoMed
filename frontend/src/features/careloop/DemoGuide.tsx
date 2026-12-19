@@ -21,14 +21,11 @@ export const useDemoLogin = () => {
 };
 
 const STEPS = [
-  { n: 1, who: DEMO_PATIENT, to: '/patient/say-it-back' },
-  { n: 2, who: DEMO_PATIENT, to: '/patient/remedies' },
-  { n: 3, who: DEMO_PATIENT, to: '/patient/symptoms' },
-  { n: 4, who: DEMO_DOCTOR, to: '/doctor' },
-  { n: 5, who: DEMO_DOCTOR, to: '/doctor/prescriptions' },
-  { n: 6, who: DEMO_DOCTOR, to: '/doctor/radar' },
-  { n: 7, who: DEMO_DOCTOR, to: '/doctor/prescriptions' },
-  { n: 8, who: DEMO_ADMIN, to: '/admin/ai' },
+  { n: 1, who: DEMO_PATIENT, to: '/patient/symptoms' },
+  { n: 2, who: DEMO_DOCTOR, to: '/doctor' },
+  { n: 3, who: DEMO_DOCTOR, to: '/doctor/prescriptions' },
+  { n: 4, who: DEMO_DOCTOR, to: '/doctor/prescriptions' },
+  { n: 5, who: DEMO_ADMIN, to: '/admin/ai' },
 ];
 
 /** A short guided route through the story, shown only to demo accounts. */

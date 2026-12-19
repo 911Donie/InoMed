@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -8,8 +8,6 @@ import {
   Bot,
   Calendar,
   Home,
-  Leaf,
-  Mic,
   CheckCircle2,
   Clock,
   Download,
@@ -46,8 +44,6 @@ import { Alert, Badge, Button, Card, EmptyState, Input, Select, StatCard } from 
 import { CheckIn } from '../features/careloop/CheckIn';
 import { MyAIChoice, MyDay, StripCheck } from '../features/rehearsal/patient';
 import { PatientHome } from '../features/careloop/PatientHome';
-import { Remedies } from '../features/careloop/Remedies';
-import { SayItBack } from '../features/careloop/SayItBack';
 import { PreventionLibrary } from '../features/PreventionLibrary';
 import { FindDoctor, RequestStatusCard } from '../features/FindDoctor';
 import { PatientAppointments } from '../features/PatientAppointments';
@@ -127,20 +123,18 @@ export const PatientPortal: React.FC = () => {
 
   const navItems: NavItem[] = [
     { to: '/patient', label: t('cl_nav_today'), icon: <Home className="h-4 w-4" />, end: true },
-    { to: '/patient/say-it-back', label: t('cl_nav_sib'), icon: <Mic className="h-4 w-4" />, group: t('cl_grp_between') },
-    { to: '/patient/remedies', label: t('cl_nav_remedies'), icon: <Leaf className="h-4 w-4" /> },
-    { to: '/patient/symptoms', label: t('cl_nav_checkin'), icon: <Stethoscope className="h-4 w-4" /> },
-    { to: '/patient/medicines', label: t('myMedicines'), icon: <Pill className="h-4 w-4" /> },
+    { to: '/patient/medicines', label: t('myMedicines'), icon: <Pill className="h-4 w-4" />, group: t('cl_grp_between') },
     { to: '/patient/my-day', label: t('rh_nav_day'), icon: <Sun className="h-4 w-4" /> },
     { to: '/patient/strip-check', label: t('st_nav'), icon: <ScanLine className="h-4 w-4" /> },
+    { to: '/patient/symptoms', label: t('cl_nav_checkin'), icon: <Stethoscope className="h-4 w-4" /> },
     { to: '/patient/find-doctor', label: t('nav_find_doctor'), icon: <UserPlus className="h-4 w-4" />, group: t('cl_grp_care') },
     { to: '/patient/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
+    { to: '/patient/prescriptions', label: t('prescriptions'), icon: <FileText className="h-4 w-4" /> },
     { to: '/patient/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
     { to: '/patient/assistant', label: t('aiAssistant'), icon: <Bot className="h-4 w-4" /> },
     { to: '/patient/prevention', label: t('preventionLibrary'), icon: <BookOpenCheck className="h-4 w-4" /> },
     { to: '/patient/numbers', label: t('cl_nav_numbers'), icon: <Activity className="h-4 w-4" />, group: t('cl_grp_record') },
     { to: '/patient/timeline', label: t('timeline'), icon: <Clock className="h-4 w-4" /> },
-    { to: '/patient/prescriptions', label: t('prescriptions'), icon: <FileText className="h-4 w-4" /> },
     { to: '/patient/documents', label: t('documents'), icon: <FileText className="h-4 w-4" /> },
     { to: '/patient/consent', label: t('consentPrivacy'), icon: <Shield className="h-4 w-4" /> },
     { to: '/patient/profile', label: t('profileSecurity'), icon: <Lock className="h-4 w-4" /> },
@@ -807,8 +801,8 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
         />
 
         <Route path="symptoms" element={<CheckIn />} />
-        <Route path="say-it-back" element={<SayItBack />} />
-        <Route path="remedies" element={<Remedies />} />
+        {/* Old links and notifications to pages that no longer exist */}
+        <Route path="*" element={<Navigate to="/patient" replace />} />
         <Route path="my-day" element={<MyDay />} />
         <Route path="strip-check" element={<StripCheck />} />
         <Route path="prevention" element={<PreventionLibrary />} />

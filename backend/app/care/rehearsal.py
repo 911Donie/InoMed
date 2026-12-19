@@ -10,8 +10,8 @@ import re
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.care.remedies import classes_of, display_drug
-from app.care.teachback import is_as_needed
+from app.care.instructions import is_as_needed
+from app.care.interactions import classes_of, display_drug
 
 HORIZON_DAYS = 90
 SLOTS = ("morning", "afternoon", "evening", "night")

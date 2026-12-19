@@ -6,7 +6,7 @@ is worked out here from the signed prescription, so a wrong reading can be seen 
 from datetime import date
 import re
 
-from app.care.remedies import check_new_medicine, display_drug, worst
+from app.care.interactions import check_new_medicine, display_drug, worst
 
 # Common brand names in India and what they contain
 BRANDS = {
@@ -65,7 +65,7 @@ def strength_mg(text: str | None) -> list[float]:
 
 def judge(
     *, name: str, ingredients: list[str], strength: str | None, expiry: tuple[int, int] | None,
-    medicines: list[dict], allergies: list[str], remedies: list[str], today: date,
+    medicines: list[dict], allergies: list[str], today: date,
 ) -> dict:
     """expiry is (month, year). verdict: allergy | expired | not_yours | extra_ingredient | may_hold_more | other_strength | strength_unknown | match"""
     inside = list(dict.fromkeys(p for p in map(_plain, ingredients) if p)) or ingredients_from(name)
@@ -73,7 +73,7 @@ def judge(
     others = [m["name"] for m in medicines if m not in matched]
     flags, seen = [], set()
     for one in inside:
-        for f in check_new_medicine(one, strength or "", others, allergies, remedies):
+        for f in check_new_medicine(one, strength or "", others, allergies):
             if (f["kind"], f["against"]) not in seen:
                 seen.add((f["kind"], f["against"]))
                 flags.append(f)
