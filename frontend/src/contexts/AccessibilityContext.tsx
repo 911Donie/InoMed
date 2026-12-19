@@ -111,6 +111,7 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
   sideEffects: { en: 'Possible side effects', ta: 'சாத்தியமான பக்கவிளைவுகள்', hi: 'संभावित दुष्प्रभाव' },
   precautions: { en: 'Precautions', ta: 'முன்னெச்சரிக்கைகள்', hi: 'सावधानियाँ' },
   daysLeft: { en: 'days left', ta: 'நாட்கள் மீதம்', hi: 'दिन बाकी' },
+  lastDay: { en: 'Last day', ta: 'கடைசி நாள்', hi: 'आखिरी दिन' },
   adherence7d: { en: '7-day adherence', ta: '7 நாள் கடைப்பிடிப்பு', hi: '7-दिन पालन' },
   noActiveMeds: { en: 'No active doctor-signed medicines today.', ta: 'இன்று செயலில் உள்ள மருந்துகள் இல்லை.', hi: 'आज कोई सक्रिय दवा नहीं।' },
   doseTimes: { en: 'Dose times', ta: 'மருந்து நேரங்கள்', hi: 'खुराक का समय' },
@@ -149,9 +150,9 @@ const CORE_TRANSLATIONS: Record<string, Entry> = {
 const TRANSLATIONS: Record<string, Entry> = { ...CORE_TRANSLATIONS, ...SCREEN_STRINGS };
 
 const CHAT_SUGGESTIONS: Record<Language, string[]> = {
-  en: ['How do I prevent a common cold?', 'What are my current medicines?', 'When is my next appointment?', 'How can I avoid dengue?'],
-  ta: ['சளியை எப்படித் தடுப்பது?', 'என் மருந்துகள் என்ன?', 'என் நியமனம் எப்போது?', 'டெங்குவை எப்படித் தவிர்ப்பது?'],
-  hi: ['सर्दी-जुकाम से कैसे बचें?', 'मेरी दवा क्या है?', 'मेरा अपॉइंटमेंट कब है?', 'डेंगू से कैसे बचें?'],
+  en: ['What medicine should I take now?', 'How consistent have I been?', 'Who is my doctor?', 'When is my next appointment?', 'How can I avoid dengue?'],
+  ta: ['இப்போது என்ன மருந்து எடுக்க வேண்டும்?', 'நான் எவ்வளவு சீராக மருந்து எடுத்தேன்?', 'என் மருத்துவர் யார்?', 'என் அடுத்த நியமனம் எப்போது?', 'டெங்குவை எப்படித் தவிர்ப்பது?'],
+  hi: ['अभी कौन सी दवा लेनी है?', 'मैं दवा कितनी नियमित ले रहा हूँ?', 'मेरे डॉक्टर कौन हैं?', 'मेरा अगला अपॉइंटमेंट कब है?', 'डेंगू से कैसे बचें?'],
 };
 
 interface AccessibilityContextValue {

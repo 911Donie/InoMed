@@ -407,7 +407,14 @@ def derive_slots(frequency: str, explicit: list[str] | None) -> list[str]:
     return ["morning"]
 
 
-def _active_items(db: Session, patient_id: uuid.UUID, on: date) -> list[tuple[Prescription, PrescriptionItem]]:
+def course_start(rx: Prescription, tz_offset_minutes: int = 0) -> date:
+    """Day 1 of a prescription on the patient's own calendar (tz_offset_minutes is the browser's getTimezoneOffset())."""
+    return (_aware(rx.created_at) - timedelta(minutes=tz_offset_minutes)).date()
+
+
+def _active_items(
+    db: Session, patient_id: uuid.UUID, on: date, tz_offset_minutes: int = 0
+) -> list[tuple[Prescription, PrescriptionItem]]:
     rxs = (
         db.query(Prescription)
         .filter(Prescription.patient_id == patient_id, Prescription.status == PrescriptionStatus.ACTIVE.value)
@@ -415,7 +422,7 @@ def _active_items(db: Session, patient_id: uuid.UUID, on: date) -> list[tuple[Pr
     )
     out = []
     for rx in rxs:
-        start = rx.created_at.date()
+        start = course_start(rx, tz_offset_minutes)
         if rx.valid_until and on > rx.valid_until:
             continue
         for item in rx.items:
@@ -427,12 +434,13 @@ def _active_items(db: Session, patient_id: uuid.UUID, on: date) -> list[tuple[Pr
 @router.get("/medications/schedule")
 def medication_schedule(
     on: date | None = None,
+    tz_offset_minutes: int = Query(default=0, ge=-840, le=840),
     user: User = Depends(require_roles(UserRole.PATIENT)),
     db: Session = Depends(get_db),
 ):
     patient = _own_patient(db, user)
-    day = on or datetime.now(timezone.utc).date()
-    pairs = _active_items(db, patient.id, day)
+    day = on or (datetime.now(timezone.utc) - timedelta(minutes=tz_offset_minutes)).date()
+    pairs = _active_items(db, patient.id, day, tz_offset_minutes)
     item_ids = [i.id for _, i in pairs]
     logs = (
         db.query(MedicationDoseLog)
@@ -446,7 +454,7 @@ def medication_schedule(
     items = []
     for rx, it in pairs:
         slots = derive_slots(it.frequency, it.timing_slots)
-        start = rx.created_at.date()
+        start = course_start(rx, tz_offset_minutes)
         items.append({
             "prescription_item_id": str(it.id),
             "prescription_id": str(rx.id),
@@ -479,9 +487,10 @@ def record_dose(
     patient = _own_patient(db, user)
     today = datetime.now(timezone.utc).date()
     day = payload.dose_date or today
-    if day > today or day < today - timedelta(days=7):
+    # The client sends its local date; time zones east of UTC are up to one calendar day ahead.
+    if day > today + timedelta(days=1) or day < today - timedelta(days=7):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Doses can only be recorded for today or the past 7 days.")
-    pair = next(((rx, it) for rx, it in _active_items(db, patient.id, day) if it.id == payload.prescription_item_id), None)
+    pair = next(((rx, it) for rx, it in _active_items(db, patient.id, day, payload.tz_offset_minutes) if it.id == payload.prescription_item_id), None)
     if not pair:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This medicine is not part of an active prescription on that date.")
     if payload.slot not in derive_slots(pair[1].frequency, pair[1].timing_slots):
@@ -496,7 +505,10 @@ def record_dose(
         )
         .first()
     )
-    if existing:
+    if payload.status == "pending":
+        if existing:
+            db.delete(existing)
+    elif existing:
         existing.status = payload.status
         existing.recorded_at = datetime.now(timezone.utc)
     else:
@@ -552,6 +564,172 @@ def medication_adherence(
             {"prescription_item_id": str(k), **v, "percent": round(100 * v["taken"] / v["expected"]) if v["expected"] else None}
             for k, v in per_item.items()
         ],
+    }
+
+
+def _items_in_force(
+    db: Session, patient_id: uuid.UUID, first_day: date, last_day: date, tz_offset_minutes: int = 0
+) -> list[tuple[Prescription, PrescriptionItem, date, date]]:
+    """Every prescription item with the span of days it was in force, including versions later amended.
+
+    An amended version covers the days up to (not including) the day its successor was issued, so the
+    consumption history keeps the doses the patient ticked before the doctor edited the prescription.
+    """
+    rxs = (
+        db.query(Prescription)
+        .filter(
+            Prescription.patient_id == patient_id,
+            Prescription.status.in_([PrescriptionStatus.ACTIVE.value, PrescriptionStatus.AMENDED.value]),
+        )
+        .all()
+    )
+    successor_start: dict[uuid.UUID, date] = {}
+    for rx in rxs:
+        if rx.parent_prescription_id:
+            d = course_start(rx, tz_offset_minutes)
+            prev = successor_start.get(rx.parent_prescription_id)
+            successor_start[rx.parent_prescription_id] = min(prev, d) if prev else d
+
+    out = []
+    for rx in rxs:
+        start = course_start(rx, tz_offset_minutes)
+        cutoff = successor_start.get(rx.id)
+        if rx.status == PrescriptionStatus.AMENDED.value and cutoff is None:
+            continue
+        for item in rx.items:
+            end = start + timedelta(days=item.duration_days - 1)
+            if rx.valid_until:
+                end = min(end, rx.valid_until)
+            if cutoff:
+                end = min(end, cutoff - timedelta(days=1))
+            if end < start or end < first_day or start > last_day:
+                continue
+            out.append((rx, item, start, end))
+    return out
+
+
+@router.get("/patients/{patient_id}/consumption-report")
+def consumption_report(
+    patient_id: uuid.UUID,
+    request: Request,
+    days: int = Query(default=14, ge=1, le=60),
+    tz_offset_minutes: int = Query(default=0, ge=-840, le=840),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Day-by-day record of every scheduled dose and whether the patient ticked it.
+
+    A dose left unticked on a finished day counts as missed; today's unticked doses are still pending.
+    `tz_offset_minutes` is the browser's getTimezoneOffset(), so "today" matches the patient's calendar.
+    """
+    patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=False)
+    local_now = datetime.now(timezone.utc) - timedelta(minutes=tz_offset_minutes)
+    today = local_now.date()
+    first_day = today - timedelta(days=days - 1)
+
+    spans = _items_in_force(db, patient.id, first_day, today, tz_offset_minutes)
+    item_ids = [it.id for _, it, _, _ in spans]
+    logs = (
+        db.query(MedicationDoseLog)
+        .filter(
+            MedicationDoseLog.prescription_item_id.in_(item_ids),
+            MedicationDoseLog.dose_date >= first_day,
+            MedicationDoseLog.dose_date <= today,
+        )
+        .all()
+        if item_ids
+        else []
+    )
+    state = {(l.prescription_item_id, l.dose_date, l.slot): l for l in logs}
+
+    per_med: dict[str, dict] = {}
+    day_rows = []
+    for offset in range(days):
+        day = today - timedelta(days=offset)
+        doses = []
+        for rx, it, start, end in spans:
+            if not (start <= day <= end):
+                continue
+            for slot in derive_slots(it.frequency, it.timing_slots):
+                log = state.get((it.id, day, slot))
+                if log:
+                    st = log.status
+                else:
+                    st = "pending" if day == today else "missed"
+                doses.append({
+                    "prescription_item_id": str(it.id),
+                    "medication_name": it.medication_name,
+                    "dosage": it.dosage,
+                    "slot": slot,
+                    "status": st,
+                    "recorded_at": log.recorded_at.isoformat() if log else None,
+                })
+                key = f"{it.medication_name.strip().lower()}|{it.dosage.strip().lower()}"
+                m = per_med.setdefault(key, {
+                    "medication_name": it.medication_name,
+                    "dosage": it.dosage,
+                    "frequency": it.frequency,
+                    "expected": 0, "taken": 0, "skipped": 0, "missed": 0, "pending": 0,
+                })
+                m["expected"] += 1
+                m[st] += 1
+        order = {s: i for i, s in enumerate(SLOTS)}
+        doses.sort(key=lambda d: (d["medication_name"].lower(), order.get(d["slot"], 9)))
+        due = [d for d in doses if d["status"] != "pending"]
+        taken = sum(1 for d in doses if d["status"] == "taken")
+        day_rows.append({
+            "date": day.isoformat(),
+            "is_today": day == today,
+            "expected": len(doses),
+            "taken": taken,
+            "percent": round(100 * taken / len(due)) if due else None,
+            "doses": doses,
+        })
+
+    # Only finished doses (not today's pending ones) count towards the score
+    finished = [d for r in day_rows for d in r["doses"] if d["status"] != "pending"]
+    taken_total = sum(1 for d in finished if d["status"] == "taken")
+    streak = 0
+    for r in day_rows:
+        if r["is_today"] or r["expected"] == 0:
+            continue
+        if r["taken"] == r["expected"]:
+            streak += 1
+        else:
+            break
+
+    meds = []
+    for m in per_med.values():
+        due = m["expected"] - m["pending"]
+        meds.append({**m, "percent": round(100 * m["taken"] / due) if due else None})
+    meds.sort(key=lambda m: m["medication_name"].lower())
+
+    overall = round(100 * taken_total / len(finished)) if finished else None
+    if overall is None:
+        consistency = "no_data"
+    elif overall >= 90:
+        consistency = "consistent"
+    elif overall >= 70:
+        consistency = "mostly_consistent"
+    else:
+        consistency = "inconsistent"
+
+    pat_user = db.get(User, patient.user_id)
+    return {
+        "patient_id": str(patient.id),
+        "patient_name": pat_user.full_name if pat_user else None,
+        "from": first_day.isoformat(),
+        "to": today.isoformat(),
+        "days": days,
+        "overall_percent": overall,
+        "consistency": consistency,
+        "doses_due": len(finished),
+        "doses_taken": taken_total,
+        "doses_missed": sum(1 for d in finished if d["status"] == "missed"),
+        "doses_skipped": sum(1 for d in finished if d["status"] == "skipped"),
+        "full_days_streak": streak,
+        "medicines": meds,
+        "daily": day_rows,
     }
 
 
@@ -626,6 +804,18 @@ def schedule_follow_up(
     if start < datetime.now(timezone.utc) - timedelta(minutes=5):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Follow-up time must be in the future.")
     end = start + timedelta(minutes=payload.duration_minutes)
+    clash = (
+        db.query(Appointment)
+        .filter(
+            Appointment.doctor_id == doctor.id,
+            Appointment.status == "scheduled",
+            Appointment.scheduled_start < end,
+            Appointment.scheduled_end > start,
+        )
+        .first()
+    )
+    if clash:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You already have a visit at that time. Pick a free slot.")
 
     link, provider = None, None
     if payload.mode == "teleconsultation":

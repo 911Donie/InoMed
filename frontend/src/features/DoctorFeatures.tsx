@@ -6,6 +6,7 @@ import { api } from '../services/api';
 import { Adherence, AppointmentRow, FollowUpSuggestion, SymptomLog } from '../types/api';
 import { Alert, Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
 import { TriageBadge, apiError, dateLocale } from './common';
+import { DaySchedule, useMySchedule } from './DaySchedule';
 
 const MEET_RE = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(\?[\w=&.-]*)?$/;
 
@@ -59,6 +60,11 @@ export const FollowUpForm: React.FC<{
   const [meetLink, setMeetLink] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const mySchedule = useMySchedule(14);
+  const pickedIso = (() => {
+    const d = new Date(start);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  })();
 
   useEffect(() => {
     if (!sugg) return;
@@ -88,6 +94,7 @@ export const FollowUpForm: React.FC<{
       });
       qc.invalidateQueries({ queryKey: ['doctor-appointments'] });
       qc.invalidateQueries({ queryKey: ['symptom-alerts'] });
+      qc.invalidateQueries({ queryKey: ['my-schedule'] });
       onDone(
         res.data.meeting_link_pending
           ? t('ft_fuScheduledPending')
@@ -141,7 +148,29 @@ export const FollowUpForm: React.FC<{
           <option value="soon">{t('priority_soon')}</option>
           <option value="urgent">{t('priority_urgent')}</option>
         </Select>
-        <Input label={t('ft_dateTime')} type="datetime-local" required value={start} min={toLocalInput(new Date())} onChange={(e) => setStart(e.target.value)} />
+        {mySchedule.data?.has_schedule && (
+          <div className="space-y-1.5 sm:col-span-2">
+            <span className="block text-xs font-medium text-slate-600">{t('da_pick_time')}</span>
+            <DaySchedule
+              days={mySchedule.data.days}
+              doctorView
+              selectable
+              selectedStart={mySchedule.data.days.some((d) => d.slots.some((sl) => sl.start === pickedIso)) ? pickedIso : null}
+              onSelect={(sl) => {
+                setStart(toLocalInput(new Date(sl.start)));
+                setDuration('30');
+              }}
+            />
+          </div>
+        )}
+        <Input
+          label={mySchedule.data?.has_schedule ? t('da_or_custom') : t('ft_dateTime')}
+          type="datetime-local"
+          required
+          value={start}
+          min={toLocalInput(new Date())}
+          onChange={(e) => setStart(e.target.value)}
+        />
         <Select label={t('ft_duration')} value={duration} onChange={(e) => setDuration(e.target.value)}>
           {['15', '20', '30', '45'].map((d) => (
             <option key={d} value={d}>

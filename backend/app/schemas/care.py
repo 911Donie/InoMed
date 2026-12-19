@@ -67,10 +67,17 @@ class PreventivePlanReview(BaseModel):
     due_date: date | None = None
 
 
+class ChatTurn(BaseModel):
+    role: str = Field(pattern="^(user|bot)$")
+    text: str = Field(max_length=4000)
+
+
 class AIAssistantQuery(BaseModel):
     question: str = Field(min_length=2, max_length=1500)
     language: str = Field(default="en", pattern="^(en|ta|hi)$")
     patient_id: uuid.UUID | None = None
+    history: list[ChatTurn] = Field(default_factory=list, max_length=20)
+    tz_offset_minutes: int = Field(default=0, ge=-840, le=840)
 
 
 class DepartmentCreate(BaseModel):

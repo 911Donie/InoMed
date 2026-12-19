@@ -11,21 +11,22 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
       },
       colors: {
         // Primary: clinical blue
         sky: {
-          50: '#f2f7f9',
-          100: '#e3eef2',
-          200: '#c6dce4',
-          300: '#9fc2cf',
-          400: '#6f9fb1',
-          500: '#4a8197',
-          600: '#33677d',
-          700: '#285569',
-          800: '#204556',
-          900: '#1a3846',
+          50: '#f1f7fa',
+          100: '#e1eef4',
+          200: '#c3dde8',
+          300: '#97c3d6',
+          400: '#62a2bd',
+          500: '#3f86a3',
+          600: '#2d6d89',
+          700: '#255a72',
+          800: '#1f4a5e',
+          900: '#1a3d4d',
         },
         // Secondary: sage teal
         teal: {
@@ -94,15 +95,22 @@ export default {
         },
       },
       borderRadius: {
-        lg: '0.375rem',
-        xl: '0.5rem',
-        '2xl': '0.625rem',
+        lg: '0.5rem',
+        xl: '0.75rem',
+        '2xl': '1rem',
       },
       boxShadow: {
-        sm: '0 1px 1px rgba(27, 33, 41, 0.03)',
-        DEFAULT: '0 1px 2px rgba(27, 33, 41, 0.05)',
-        md: '0 2px 6px rgba(27, 33, 41, 0.06)',
-        lg: '0 6px 16px rgba(27, 33, 41, 0.08)',
+        sm: '0 1px 2px rgba(16, 24, 40, 0.04)',
+        DEFAULT: '0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.03)',
+        md: '0 4px 14px -4px rgba(16, 24, 40, 0.08)',
+        lg: '0 14px 32px -10px rgba(16, 24, 40, 0.14)',
+        ring: '0 0 0 1px rgba(16, 24, 40, 0.04), 0 1px 2px rgba(16, 24, 40, 0.04)',
+      },
+      keyframes: {
+        'fade-up': { from: { opacity: '0', transform: 'translateY(4px)' }, to: { opacity: '1', transform: 'none' } },
+      },
+      animation: {
+        'fade-up': 'fade-up 0.25s ease-out both',
       },
     },
   },

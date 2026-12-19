@@ -278,6 +278,13 @@ export const patientStrings: Dictionary = {
 
   // Assistant side panel
   pt_early_risk: { en: 'Early Risk Indicators', ta: 'ஆரம்ப அபாயக் குறிகள்', hi: 'शुरुआती जोखिम संकेत' },
+  pt_no_reminders: { en: 'No reminders right now', ta: 'இப்போது நினைவூட்டல்கள் இல்லை', hi: 'अभी कोई रिमाइंडर नहीं' },
+  pt_no_risk: { en: 'Nothing flagged right now', ta: 'இப்போது எதுவும் குறிக்கப்படவில்லை', hi: 'अभी कुछ भी चिह्नित नहीं' },
+  pt_no_risk_body: {
+    en: 'Readings and lab values from your record appear here when they need attention.',
+    ta: 'கவனம் தேவைப்படும் அளவீடுகள் மற்றும் பரிசோதனை மதிப்புகள் இங்கே தோன்றும்.',
+    hi: 'ध्यान देने लायक माप और लैब मान यहाँ दिखेंगे।',
+  },
   pt_next_step: { en: 'Next step', ta: 'அடுத்த படி', hi: 'अगला कदम' },
 
   // Consent & access log

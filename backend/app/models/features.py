@@ -66,6 +66,39 @@ class DiseasePreventionGuide(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
 
+class CareRequest(Base):
+    """A patient's request to be taken into a doctor's care.
+
+    The doctor accepts (and must then book the first, in-person visit) or declines. Accepting creates the
+    doctor–patient relationship that unlocks the clinical workspace for that patient.
+    """
+
+    __tablename__ = "care_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, index=True)
+    doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("doctors.id", ondelete="CASCADE"), nullable=False, index=True)
+    consultation_need: Mapped[str] = mapped_column(Text, nullable=False)
+    preliminary_symptoms: Mapped[str | None] = mapped_column(Text, nullable=True)  # as reported by the patient
+    observed_symptoms: Mapped[str | None] = mapped_column(Text, nullable=True)  # as observed by the doctor at the first visit
+
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False, index=True)  # pending | accepted | declined | cancelled
+    doctor_response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # First visit is always in person
+    first_appointment_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("appointments.id", ondelete="SET NULL"), nullable=True)
+    visit_location: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    visit_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_care_requests_doctor_status", "doctor_id", "status"),
+    )
+
+
 class MedicationDoseLog(Base):
     """One row per dose slot the patient marks as taken or skipped (adherence tracking)."""
 
@@ -82,3 +115,46 @@ class MedicationDoseLog(Base):
     __table_args__ = (
         Index("ix_dose_logs_unique_slot", "prescription_item_id", "dose_date", "slot", unique=True),
     )
+
+
+class AppointmentRequest(Base):
+    """A patient's request for a follow-up visit, or to move a visit the doctor scheduled, at a free slot.
+
+    The doctor accepts (the appointment is created or moved) or declines (a scheduled visit stays as it was).
+    """
+
+    __tablename__ = "appointment_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    patient_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, index=True)
+    doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("doctors.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # follow_up | reschedule
+    # The visit to move (reschedule) or the visit created on acceptance (follow_up)
+    appointment_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("appointments.id", ondelete="SET NULL"), nullable=True)
+    requested_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    requested_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    appointment_type: Mapped[str] = mapped_column(String(32), default="in_person", nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False, index=True)  # pending | accepted | declined | cancelled
+    doctor_response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_appt_requests_doctor_status", "doctor_id", "status"),
+    )
+
+
+class DocumentExtraction(Base):
+    """Text and lab values read from an uploaded report, cached so it is parsed once."""
+
+    __tablename__ = "document_extractions"
+
+    document_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("medical_documents.id", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # read | image | no_text | error
+    text_excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    findings: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    parser_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

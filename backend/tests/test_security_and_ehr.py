@@ -315,17 +315,18 @@ def test_appointments_reminders_and_consent_revocation(client, db_session):
 
     start = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
     end = (datetime.now(timezone.utc) + timedelta(days=3, minutes=30)).isoformat()
-    appt = client.post(
-        "/api/v1/appointments",
-        headers=pat1_headers,
-        json={
-            "doctor_id": doc_id,
-            "scheduled_start": start,
-            "scheduled_end": end,
-            "appointment_type": "teleconsultation",
-            "reason": "Preventive check-up discussion",
-        },
-    )
+    body = {
+        "doctor_id": doc_id,
+        "scheduled_start": start,
+        "scheduled_end": end,
+        "appointment_type": "teleconsultation",
+        "reason": "Preventive check-up discussion",
+    }
+    # Patients ask for a time through a request; they cannot book straight into the doctor's diary
+    assert client.post("/api/v1/appointments", headers=pat1_headers, json=body).status_code == 403
+    pat1_id = client.get("/api/v1/patients/me/ehr", headers=pat1_headers).json()["patient"]["id"]
+    doc_headers = auth_headers(client, "doctor.verified@unifiedcare.example")
+    appt = client.post("/api/v1/appointments", headers=doc_headers, json={**body, "patient_id": pat1_id})
     assert appt.status_code == 201
     # Without Google credentials configured, the Meet link is left for the doctor to attach (no fake links)
     assert appt.json()["teleconsultation_link"] is None

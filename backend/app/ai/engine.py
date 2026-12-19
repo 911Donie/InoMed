@@ -87,6 +87,7 @@ class LLMProvider(ABC):
         language: str,
         retrieved_sources: list[dict[str, str]],
         patient_context_summary: str | None,
+        history: list[dict] | None = None,
     ) -> str:
         raise NotImplementedError
 
@@ -101,6 +102,7 @@ class RuleBasedClinicalProvider(LLMProvider):
         language: str,
         retrieved_sources: list[dict[str, str]],
         patient_context_summary: str | None,
+        history: list[dict] | None = None,
     ) -> str:
         if retrieved_sources:
             top = retrieved_sources[0]
@@ -143,10 +145,13 @@ class RuleBasedClinicalProvider(LLMProvider):
                 )
             else:
                 base = (
-                    "I could not find a verified match in the approved medical education library for that specific question. "
-                    "To avoid fabricating medical evidence, please discuss this directly with a qualified doctor. "
-                    "You can ask how to prevent common illnesses (cold, flu, dengue, diabetes), about your medicines, "
-                    "your next appointment, blood pressure, HbA1c, cholesterol or lab terms."
+                    "I'm not sure I can answer that one reliably, so I'd rather not guess. Your doctor is the best person for it.\n\n"
+                    "Things I can help with:\n"
+                    "• Symptoms — e.g. \"I have a fever since yesterday\", \"what helps a headache?\"\n"
+                    "• Conditions — diabetes, BP, thyroid, dengue, acidity, anaemia…\n"
+                    "• Lab tests — HbA1c, haemoglobin, TSH, cholesterol, platelets\n"
+                    "• Your medicines — when to take them, with food or milk, side effects, a missed dose\n"
+                    "• Your doses today, your doctor and your next appointment"
                 )
 
         if patient_context_summary:
@@ -164,6 +169,26 @@ class OpenAICompatibleProvider(LLMProvider):
         self.base_url = base_url.rstrip("/")
         self.model = model or "gpt-4o-mini"
 
+    def complete(self, system: str, messages: list[dict[str, str]], *, max_tokens: int = 700, temperature: float = 0.3) -> str | None:
+        """One chat completion; None when the service is unreachable or answers with an error."""
+        try:
+            resp = httpx.post(
+                f"{self.base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={
+                    "model": self.model,
+                    "messages": [{"role": "system", "content": system}, *messages],
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
+                },
+                timeout=25.0,
+            )
+            resp.raise_for_status()
+            text = resp.json()["choices"][0]["message"]["content"]
+            return text.strip() if text and text.strip() else None
+        except Exception:
+            return None
+
     def synthesize_educational_reply(
         self,
         *,
@@ -171,6 +196,7 @@ class OpenAICompatibleProvider(LLMProvider):
         language: str,
         retrieved_sources: list[dict[str, str]],
         patient_context_summary: str | None,
+        history: list[dict] | None = None,
     ) -> str:
         sources_text = "\n".join(f"- {s['title']} ({s['citation']}): {s['excerpt']}" for s in retrieved_sources)
         system_prompt = (
@@ -192,6 +218,11 @@ class OpenAICompatibleProvider(LLMProvider):
                     "model": self.model,
                     "messages": [
                         {"role": "system", "content": system_prompt},
+                        # Recent turns so follow-up questions ("and how long?") keep their context
+                        *[
+                            {"role": "assistant" if h.get("role") == "bot" else "user", "content": str(h.get("text", ""))[:1500]}
+                            for h in (history or [])[-8:]
+                        ],
                         {"role": "user", "content": user_prompt},
                     ],
                     "temperature": 0.2,
@@ -207,7 +238,45 @@ class OpenAICompatibleProvider(LLMProvider):
                 language=language,
                 retrieved_sources=retrieved_sources,
                 patient_context_summary=patient_context_summary,
+                history=history,
             )
+
+
+ASSISTANT_SYSTEM_PROMPT = (
+    "You are the MediBridge health assistant inside a patient portal in India. Talk like a warm, clear, knowledgeable "
+    "nurse: short paragraphs or a few bullet points, plain words, no jargon, at most about 180 words. "
+    "Answer the exact question asked, using the conversation so far for follow-ups. "
+    "You may explain symptoms, conditions, tests, medicines and healthy habits in general terms, and use the patient's "
+    "record (given below) to personalise the answer. Rules: never diagnose; never prescribe, start, stop or change a "
+    "medicine or dose — refer to the patient's doctor; prefer the reference notes when they are given; say plainly when "
+    "you are unsure; for warning signs tell them to see a doctor, and for emergencies to call 108/112 at once. "
+    "Reply in {language}."
+)
+
+
+def llm_chat_reply(
+    *,
+    question: str,
+    language: str,
+    history: list[dict] | None,
+    patient_context: str | None,
+    reference: str | None,
+) -> str | None:
+    """A conversational answer from the configured language model, or None when none is configured or it fails."""
+    provider = get_llm_provider()
+    if not isinstance(provider, OpenAICompatibleProvider):
+        return None
+    system = ASSISTANT_SYSTEM_PROMPT.format(language=_LANGUAGE_NAMES.get(language, "English"))
+    if patient_context:
+        system += f"\n\nThe patient's record:\n{patient_context}"
+    if reference:
+        system += f"\n\nReference notes (trusted patient-education text):\n{reference}"
+    turns = [
+        {"role": "assistant" if h.get("role") == "bot" else "user", "content": str(h.get("text", ""))[:1500]}
+        for h in (history or [])[-8:]
+        if str(h.get("text", "")).strip()
+    ]
+    return provider.complete(system, [*turns, {"role": "user", "content": question}])
 
 
 def get_llm_provider() -> LLMProvider:
@@ -622,7 +691,7 @@ _STOPWORDS = {
 
 _INTENT_PATTERNS = {
     "my_medicines": r"\b(my|current|today'?s?)\b.*\b(medicine|medication|tablet|pill|drug|prescription)s?\b|என் மருந்து|मेरी दवा",
-    "next_appointment": r"\b(my|next|upcoming)\b.*\b(appointment|visit|follow[- ]?up|consultation)s?\b|என் நியமனம்|मेरा अपॉइंटमेंट|अगली मुलाकात",
+    "next_appointment": r"\b(my|next|upcoming)\b.*\b(appointment|visit|follow[- ]?up|consultation)s?\b|என் நியமனம்|அடுத்த நியமனம்|मेरा अपॉइंटमेंट|अगला अपॉइंटमेंट|अगली मुलाकात",
     "my_allergies": r"\b(my|any)\b.*\ballerg(y|ies|ic)\b|என் ஒவ்வாமை|मेरी एलर्जी",
 }
 
@@ -721,8 +790,13 @@ def answer_healthcare_assistant(
     question: str,
     language: str,
     patient: Patient | None = None,
+    history: list[dict] | None = None,
+    tz_offset_minutes: int = 0,
 ) -> dict[str, Any]:
+    from app.ai.conversation import conversational_reply, suggestions_for
     from app.models.features import DiseasePreventionGuide
+
+    history = history or []
 
     q_lower = question.lower()
     disclaimer = disclaimer_for(language)
@@ -769,6 +843,15 @@ def answer_healthcare_assistant(
                 "disclaimer": disclaimer,
             }
 
+    # 3a. Conversation: small talk, today's doses, a named medicine (with follow-ups like "its side effects?"),
+    # doctor & request status, adherence, readings, symptoms
+    convo = conversational_reply(
+        db, question=question, language=language, patient=patient, history=history, tz_offset_minutes=tz_offset_minutes
+    )
+    if convo is not None:
+        convo["disclaimer"] = disclaimer
+        return convo
+
     suggested_actions: list[dict[str, str]] = []
     symptom_hint = bool(re.search(_SYMPTOM_HINT, q_lower))
     if symptom_hint and patient is not None:
@@ -787,10 +870,53 @@ def answer_healthcare_assistant(
                     "prompt_injection_blocked": False,
                     "sources": [{"title": "Your MediBridge health record", "citation": "Doctor-signed EHR entries"}],
                     "suggested_actions": [{"label": "Open", "route": route}, *suggested_actions],
+                    "follow_up_suggestions": suggestions_for(db, patient, language, intent),
                     "disclaimer": disclaimer,
                 }
 
-    # 4. Retrieve doctor-approved prevention guides + approved education articles
+    from app.ai import knowledge as kb_mod
+    from app.ai.conversation import knowledge_reply, patient_context_text
+
+    asks_prevention = "prevention" in kb_mod.detect_aspects(question)
+    kb_resp = knowledge_reply(db, question, language, patient, history)
+    local_now = datetime.now(timezone.utc) - timedelta(minutes=tz_offset_minutes)
+
+    def _llm_or(kb_answer: dict[str, Any] | None) -> dict[str, Any] | None:
+        text = llm_chat_reply(
+            question=question,
+            language=language,
+            history=history,
+            patient_context=patient_context_text(db, patient, local_now),
+            reference=kb_answer["reply"] if kb_answer else None,
+        )
+        if not text:
+            return None
+        base = kb_answer or {
+            "intent": "conversation",
+            "sources": [],
+            "suggested_actions": suggested_actions,
+            "follow_up_suggestions": suggestions_for(db, patient, language, "education"),
+        }
+        return {
+            **base,
+            "reply": text,
+            "provider": "llm",
+            "emergency_escalated": False,
+            "prompt_injection_blocked": False,
+            "disclaimer": disclaimer,
+        }
+
+    # 4. Doctor-approved prevention guides answer prevention questions first (below); otherwise
+    #    the language model (when configured) or the built-in knowledge answers health questions.
+    if not asks_prevention:
+        llm_answer = _llm_or(kb_resp)
+        if llm_answer:
+            return llm_answer
+        if kb_resp:
+            kb_resp["disclaimer"] = disclaimer
+            return kb_resp
+
+    # 5. Retrieve doctor-approved prevention guides + approved education articles
     tokens = {
         w for w in re.findall(r"[\wऀ-ॿ஀-௿]{3,}", q_lower) if w not in _STOPWORDS
     }
@@ -830,7 +956,16 @@ def answer_healthcare_assistant(
                 },
             ))
     scored.sort(key=lambda x: x[0], reverse=True)
-    retrieved = [s for _, s in scored[:3]]
+    # Only confident matches: one loose word in a summary is not an answer to the question
+    retrieved = [s for score, s in scored[:3] if score >= 3]
+    if not retrieved:
+        suggested_actions = [a for a in suggested_actions if a["route"] != "/patient/prevention"]
+        if kb_resp:
+            kb_resp["disclaimer"] = disclaimer
+            return kb_resp
+        llm_answer = _llm_or(None)
+        if llm_answer:
+            return llm_answer
 
     patient_ctx = None
     if patient is not None:
@@ -849,6 +984,7 @@ def answer_healthcare_assistant(
         language=language,
         retrieved_sources=retrieved,
         patient_context_summary=patient_ctx,
+        history=history,
     )
     if symptom_hint and patient is not None:
         reply += {
@@ -864,5 +1000,6 @@ def answer_healthcare_assistant(
         "prompt_injection_blocked": False,
         "sources": [{"title": s["title"], "citation": s["citation"]} for s in retrieved],
         "suggested_actions": suggested_actions,
+        "follow_up_suggestions": suggestions_for(db, patient, language, "education"),
         "disclaimer": disclaimer,
     }

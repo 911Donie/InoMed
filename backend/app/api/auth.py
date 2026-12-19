@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -20,6 +22,7 @@ from app.schemas.auth import (
     RegisterDoctorRequest,
     RegisterHospitalRequest,
     RegisterPatientRequest,
+    SetupAdminRequest,
     TokenResponse,
     UpdateProfileRequest,
     UserProfileResponse,
@@ -44,6 +47,32 @@ from app.security.permissions import get_client_ip, get_current_user
 from app.services.audit import log_audit_event
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+def _dev_credentials_path() -> Path:
+    return get_settings().resolved_storage_path / "dev_credentials.json"
+
+
+def _load_dev_credentials() -> dict[str, str]:
+    if get_settings().APP_ENV != "development":
+        return {}
+    path = _dev_credentials_path()
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_dev_credential(email: str, password: str) -> None:
+    if get_settings().APP_ENV != "development":
+        return
+    path = _dev_credentials_path()
+    data = _load_dev_credentials()
+    data[email.lower().strip()] = password
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 def _build_user_profile(db: Session, user: User) -> UserProfileResponse:
@@ -157,6 +186,7 @@ def register_patient(payload: RegisterPatientRequest, request: Request, db: Sess
     )
     db.commit()
     db.refresh(user)
+    _save_dev_credential(email, payload.password)
     return _build_user_profile(db, user)
 
 
@@ -215,6 +245,7 @@ def register_doctor(payload: RegisterDoctorRequest, request: Request, db: Sessio
     )
     db.commit()
     db.refresh(user)
+    _save_dev_credential(email, payload.password)
     return _build_user_profile(db, user)
 
 
@@ -266,6 +297,53 @@ def register_hospital(payload: RegisterHospitalRequest, request: Request, db: Se
     )
     db.commit()
     db.refresh(user)
+    _save_dev_credential(email, payload.password)
+    return _build_user_profile(db, user)
+
+
+@router.get("/setup-status")
+def get_setup_status(db: Session = Depends(get_db)):
+    admin_exists = db.query(User).filter(User.role == UserRole.ADMIN.value).first() is not None
+    return {"admin_exists": admin_exists}
+
+
+@router.post("/setup-admin", response_model=UserProfileResponse, status_code=status.HTTP_201_CREATED)
+def setup_initial_admin(payload: SetupAdminRequest, request: Request, db: Session = Depends(get_db)):
+    if db.query(User).filter(User.role == UserRole.ADMIN.value).first():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="An administrator account already exists.",
+        )
+    email = payload.email.lower().strip()
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
+
+    user = User(
+        email=email,
+        full_name=payload.full_name.strip(),
+        phone_number=payload.phone_number,
+        password_hash=hash_password(payload.password),
+        role=UserRole.ADMIN.value,
+        status=AccountStatus.ACTIVE.value,
+        preferred_language=payload.preferred_language,
+    )
+    db.add(user)
+    db.flush()
+
+    log_audit_event(
+        db,
+        actor_user_id=user.id,
+        actor_role=user.role,
+        event_type="auth_register",
+        resource_type="user",
+        resource_id=user.id,
+        action="setup_initial_admin",
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    db.refresh(user)
+    _save_dev_credential(email, payload.password)
     return _build_user_profile(db, user)
 
 
@@ -315,6 +393,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your account has been suspended.")
 
     login_rate_limiter.reset(rate_key)
+    _save_dev_credential(email, payload.password)
 
     if user.mfa_enabled and user.mfa_secret_encrypted:
         temp_session = UserSession(
@@ -565,7 +644,31 @@ def confirm_password_reset(payload: PasswordResetConfirmRequest, request: Reques
         ip_address=get_client_ip(request),
     )
     db.commit()
+    _save_dev_credential(user.email, payload.new_password)
     return {"message": "Password updated successfully. Please log in again."}
+
+
+@router.get("/dev-credentials")
+def list_dev_credentials(db: Session = Depends(get_db)):
+    if get_settings().APP_ENV != "development":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not available.")
+    saved_passwords = _load_dev_credentials()
+    users = db.query(User).order_by(User.created_at.asc()).all()
+    doctor_statuses = {d.user_id: d.verification_status for d in db.query(Doctor).all()}
+    hospital_statuses = {h.admin_user_id: h.verification_status for h in db.query(Hospital).all()}
+
+    results = []
+    for u in users:
+        ver_status = doctor_statuses.get(u.id) or hospital_statuses.get(u.id)
+        results.append({
+            "id": str(u.id),
+            "full_name": u.full_name,
+            "email": u.email,
+            "role": u.role,
+            "verification_status": ver_status,
+            "password": saved_passwords.get(u.email.lower()),
+        })
+    return results
 
 
 @router.get("/me", response_model=UserProfileResponse)
@@ -600,5 +703,6 @@ def update_me(payload: UpdateProfileRequest, user: User = Depends(get_current_us
 
     db.commit()
     db.refresh(user)
+    _save_dev_credential(email, payload.password)
     return _build_user_profile(db, user)
 

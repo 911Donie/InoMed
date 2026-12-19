@@ -8,12 +8,31 @@
   }
 
   body {
-    background-color: #f5f7f8;
+    background:
+      radial-gradient(1100px 520px at 100% -8%, rgba(63, 134, 163, 0.07), transparent 60%),
+      radial-gradient(900px 480px at -10% 110%, rgba(77, 142, 124, 0.05), transparent 60%),
+      #f5f7f8;
+    background-attachment: fixed;
     color: #1b2129;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  h1, h2, h3 {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: #c3dde8;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c5ccd4 transparent;
   }
 
   :focus-visible {
-    outline: 2px solid #33677d;
+    outline: 2px solid #2d6d89;
     outline-offset: 2px;
   }
 

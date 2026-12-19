@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -11,9 +11,11 @@ import {
   ClipboardList,
   Clock,
   FilePlus,
+  LineChart as LineChartIcon,
   MessageSquare,
   Pill,
   ShieldAlert,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import {
@@ -30,30 +32,17 @@ import { PortalLayout, NavItem } from '../layouts/PortalLayout';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
-import { AppointmentRow, PatientEHR, PrescriptionItem, RiskIndicator, SymptomLog } from '../types/api';
+import { AppointmentRow, CareRequest, PatientEHR, RiskIndicator, SymptomLog } from '../types/api';
 import { Alert, Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
-import { AttachMeetLink, FollowUpForm, PatientMonitoringCard, SymptomAlerts } from '../features/DoctorFeatures';
+import { PatientMonitoringCard, SymptomAlerts } from '../features/DoctorFeatures';
+import { ReportReview } from '../features/ReportReview';
+import { DoctorAppointments, useDoctorRequests } from '../features/DoctorAppointments';
+import { AvailabilityEditor } from '../features/AvailabilityEditor';
 import { PreventionLibrary } from '../features/PreventionLibrary';
-import { AppointmentMeta, apiError, drName } from '../features/common';
-
-type SlotName = 'morning' | 'afternoon' | 'evening' | 'night';
-const SLOTS: SlotName[] = ['morning', 'afternoon', 'evening', 'night'];
-const FOOD_OPTIONS = ['after_food', 'before_food', 'with_food', 'empty_stomach', 'any'];
-
-type EditableItem = Omit<PrescriptionItem, 'id'>;
-const toEditable = (i: PrescriptionItem): EditableItem => ({
-  medication_name: i.medication_name,
-  dosage: i.dosage,
-  frequency: i.frequency,
-  duration_days: i.duration_days,
-  route: i.route || 'oral',
-  special_instructions: i.special_instructions ?? null,
-  purpose: i.purpose ?? null,
-  food_timing: i.food_timing ?? null,
-  timing_slots: i.timing_slots ?? null,
-  side_effects: i.side_effects ?? null,
-  precautions: i.precautions ?? null,
-});
+import { drName } from '../features/common';
+import { CareRequests } from '../features/CareRequests';
+import { PrescriptionPad } from '../features/PrescriptionPad';
+import { ConsumptionReport } from '../features/ConsumptionReport';
 
 export const DoctorPortal: React.FC = () => {
   const { user } = useAuth();
@@ -69,9 +58,16 @@ export const DoctorPortal: React.FC = () => {
 
   const isVerified = user?.doctor_verification_status === 'approved';
   const location = useLocation();
-  const hidePatientSelector = /^\/doctor\/(symptoms|prevention)/.test(location.pathname);
+  const navigate = useNavigate();
+  const hidePatientSelector = /^\/doctor\/(symptoms|prevention|requests|prescriptions|availability)/.test(location.pathname);
   const [search, setSearch] = useState('');
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  // Kept for the tab session so a reload doesn't jump back to the first patient
+  const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(() => sessionStorage.getItem('medibridge_active_patient'));
+  const setSelectedPatientId = (id: string | null) => {
+    setSelectedPatientIdState(id);
+    if (id) sessionStorage.setItem('medibridge_active_patient', id);
+    else sessionStorage.removeItem('medibridge_active_patient');
+  };
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const { data: patients = [] } = useQuery<any[]>({
@@ -80,7 +76,7 @@ export const DoctorPortal: React.FC = () => {
     queryFn: async () => (await api.get('/doctors/me/patients', { params: search ? { search } : {} })).data,
   });
 
-  const activePatientId = selectedPatientId || patients[0]?.id || null;
+  const activePatientId = (selectedPatientId && patients.some((p) => p.id === selectedPatientId) ? selectedPatientId : null) || patients[0]?.id || null;
 
   const { data: ehr } = useQuery<PatientEHR>({
     queryKey: ['doctor-patient-ehr', activePatientId],
@@ -125,29 +121,22 @@ export const DoctorPortal: React.FC = () => {
     refetchInterval: 60_000,
   });
 
+  const { data: pendingRequests = [] } = useQuery<CareRequest[]>({
+    queryKey: ['care-requests', 'pending'],
+    enabled: isVerified,
+    queryFn: async () => (await api.get('/doctors/me/care-requests', { params: { status: 'pending' } })).data,
+    refetchInterval: 30_000,
+  });
+
   const { data: patientAudit = [] } = useQuery<any[]>({
     queryKey: ['doctor-patient-audit', activePatientId],
     enabled: isVerified && !!activePatientId,
     queryFn: async () => (await api.get(`/patients/${activePatientId}/audit-log`)).data,
   });
 
-  // Clinical action form states
-  const [medName, setMedName] = useState('');
-  const [medDosage, setMedDosage] = useState('');
-  const [medFreq, setMedFreq] = useState('Once daily');
-  const [medDays, setMedDays] = useState('30');
-  const [rxDiagnosis, setRxDiagnosis] = useState('');
-  const [rxNotes, setRxNotes] = useState('');
-  const [medPurpose, setMedPurpose] = useState('');
-  const [medFood, setMedFood] = useState('after_food');
-  const [medSlots, setMedSlots] = useState<SlotName[]>(['morning']);
-  const [medSideEffects, setMedSideEffects] = useState('');
-  const [medPrecautions, setMedPrecautions] = useState('');
+  const { data: timeRequests = [] } = useDoctorRequests();
 
-  const [amendRxId, setAmendRxId] = useState<string | null>(null);
-  const [amendReason, setAmendReason] = useState('');
-  const [amendItems, setAmendItems] = useState<EditableItem[]>([]);
-  const [showFollowUp, setShowFollowUp] = useState(false);
+  // Clinical action form states
 
   const [noteTitle, setNoteTitle] = useState('');
   const [noteSummary, setNoteSummary] = useState('');
@@ -159,18 +148,18 @@ export const DoctorPortal: React.FC = () => {
   const [reportTitle, setReportTitle] = useState('');
   const [reportFile, setReportFile] = useState<File | null>(null);
 
-  const [availMonday, setAvailMonday] = useState('09:00-13:00, 16:00-18:00');
-  const [teleEnabled, setTeleEnabled] = useState(true);
   const [msgSubject, setMsgSubject] = useState('');
   const [msgBody, setMsgBody] = useState('');
 
   const navItems: NavItem[] = [
     { to: '/doctor', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
     { to: '/doctor/ehr', label: t('clinicalWorkspace'), icon: <ClipboardList className="h-4 w-4" /> },
-    { to: '/doctor/prescriptions', label: t('prescriptions'), icon: <Pill className="h-4 w-4" /> },
+    { to: '/doctor/requests', label: t('nav_requests'), icon: <UserPlus className="h-4 w-4" />, badge: pendingRequests.length },
+    { to: '/doctor/prescriptions', label: t('nav_rx_pad'), icon: <Pill className="h-4 w-4" /> },
+    { to: '/doctor/consumption', label: t('nav_consumption'), icon: <LineChartIcon className="h-4 w-4" /> },
     { to: '/doctor/ai-review', label: t('dr_nav_ai_review'), icon: <Bot className="h-4 w-4" /> },
     { to: '/doctor/symptoms', label: t('symptomAlerts'), icon: <BellRing className="h-4 w-4" /> },
-    { to: '/doctor/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
+    { to: '/doctor/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" />, badge: timeRequests.length },
     { to: '/doctor/prevention', label: t('preventionReview'), icon: <BookOpenCheck className="h-4 w-4" /> },
     { to: '/doctor/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
     { to: '/doctor/availability', label: t('availability'), icon: <Clock className="h-4 w-4" /> },
@@ -204,29 +193,33 @@ export const DoctorPortal: React.FC = () => {
 
   const patientSelector = (
     <Card className="mb-5">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-[200px]">
-          <Input
-            label={t('dr_search_label')}
-            placeholder={t('dr_search_placeholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      {patients.length === 0 && !search ? (
+        <Alert tone="info">{t('au_no_patients_yet')}</Alert>
+      ) : (
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex-1 min-w-[200px]">
+            <Input
+              label={t('dr_search_label')}
+              placeholder={t('dr_search_placeholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="flex-1 min-w-[240px]">
+            <Select
+              label={t('dr_active_patient')}
+              value={activePatientId || ''}
+              onChange={(e) => setSelectedPatientId(e.target.value)}
+            >
+              {patients.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.full_name} ({p.medical_record_number})
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
-        <div className="flex-1 min-w-[240px]">
-          <Select
-            label={t('dr_active_patient')}
-            value={activePatientId || ''}
-            onChange={(e) => setSelectedPatientId(e.target.value)}
-          >
-            {patients.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.full_name} ({p.medical_record_number})
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
+      )}
     </Card>
   );
 
@@ -246,8 +239,19 @@ export const DoctorPortal: React.FC = () => {
           index
           element={
             <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {pendingRequests.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <span className="flex items-center gap-2 font-medium">
+                    <UserPlus className="h-4 w-4" /> {t('dq_review_now', { n: pendingRequests.length })}
+                  </span>
+                  <Link to="/doctor/requests" className="rounded-md bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800">
+                    {t('dq_review')}
+                  </Link>
+                </div>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
                 <StatCard label={t('dr_stat_patients')} value={patients.length} icon={<Users className="h-5 w-5" />} />
+                <StatCard label={t('dq_stat_pending')} value={pendingRequests.length} icon={<UserPlus className="h-5 w-5" />} />
                 <StatCard label={t('dr_stat_open_alerts')} value={openSymptomAlerts.length} icon={<BellRing className="h-5 w-5" />} />
                 <StatCard label={t('dr_stat_scheduled')} value={appointments.filter((a) => a.status === 'scheduled').length} icon={<Calendar className="h-5 w-5" />} />
                 <StatCard
@@ -493,192 +497,40 @@ export const DoctorPortal: React.FC = () => {
         <Route
           path="prescriptions"
           element={
-            ehr ? (
-              <div className="grid gap-6 lg:grid-cols-3">
-                <Card>
-                  <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_rx_create_title')}</h2>
-                  <form
-                    className="space-y-2.5"
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      try {
-                        await api.post('/prescriptions', {
-                          patient_id: ehr.patient.id,
-                          diagnosis_reference: rxDiagnosis,
-                          instructions: rxNotes,
-                          items: [
-                            {
-                              medication_name: medName,
-                              dosage: medDosage,
-                              frequency: medFreq,
-                              duration_days: Number(medDays) || 30,
-                              purpose: medPurpose || null,
-                              food_timing: medFood || null,
-                              timing_slots: medSlots.length ? medSlots : null,
-                              side_effects: medSideEffects || null,
-                              precautions: medPrecautions || null,
-                            },
-                          ],
-                        });
-                        setMedName('');
-                        setMedDosage('');
-                        setRxDiagnosis('');
-                        setRxNotes('');
-                        setMedPurpose('');
-                        setMedSideEffects('');
-                        setMedPrecautions('');
-                        setFeedback(t('dr_fb_rx_created'));
-                        qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
-                      } catch (err) {
-                        setFeedback(apiError(err, t('dr_err_rx_create')));
-                      }
-                    }}
-                  >
-                    <Input label={t('dr_diagnosis_reference')} required value={rxDiagnosis} onChange={(e) => setRxDiagnosis(e.target.value)} />
-                    <Input label={t('dr_medication_name')} required value={medName} onChange={(e) => setMedName(e.target.value)} />
-                    <Input label={t('dr_dosage')} required value={medDosage} onChange={(e) => setMedDosage(e.target.value)} placeholder={t('dr_dosage_ph')} />
-                    <Input label={t('dr_frequency')} required value={medFreq} onChange={(e) => setMedFreq(e.target.value)} />
-                    <Input label={t('dr_duration_days')} type="number" required value={medDays} onChange={(e) => setMedDays(e.target.value)} />
-                    <Input label={t('purpose')} value={medPurpose} onChange={(e) => setMedPurpose(e.target.value)} placeholder={t('dr_purpose_ph')} />
-                    <Select label={t('foodTiming')} value={medFood} onChange={(e) => setMedFood(e.target.value)}>
-                      {FOOD_OPTIONS.map((f) => (
-                        <option key={f} value={f}>{t(`food_${f}`)}</option>
-                      ))}
-                    </Select>
-                    <fieldset>
-                      <legend className="mb-1 text-xs font-semibold text-slate-700">{t('doseTimes')}</legend>
-                      <div className="flex flex-wrap gap-2">
-                        {SLOTS.map((s) => (
-                          <label key={s} className="flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs">
-                            <input
-                              type="checkbox"
-                              checked={medSlots.includes(s)}
-                              onChange={(e) =>
-                                setMedSlots((prev) => (e.target.checked ? [...prev, s] : prev.filter((x) => x !== s)))
-                              }
-                            />
-                            {t(`slot_${s}`)}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                    <Input label={t('sideEffects')} value={medSideEffects} onChange={(e) => setMedSideEffects(e.target.value)} />
-                    <Input label={t('precautions')} value={medPrecautions} onChange={(e) => setMedPrecautions(e.target.value)} />
-                    <Input label={t('dr_instructions')} value={rxNotes} onChange={(e) => setRxNotes(e.target.value)} />
-                    <Button type="submit" className="w-full">{t('dr_sign_issue_rx')}</Button>
-                  </form>
-                </Card>
-
-                <div className="space-y-3 lg:col-span-2">
-                  {ehr.prescriptions.map((rx) => (
-                    <Card key={rx.id}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="font-semibold text-slate-900">
-                            {rx.diagnosis_reference || t('dr_prescription')} — v{rx.version_number}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {t('dr_rx_by', { name: drName(rx.creator_doctor_name), date: new Date(rx.created_at).toLocaleString(locale) })}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge tone={rx.status === 'active' ? 'green' : 'amber'}>{label('dr_rx_status_', rx.status)}</Badge>
-                          {rx.status === 'active' && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setAmendRxId(rx.id);
-                                setAmendItems(rx.items.map(toEditable));
-                              }}
-                            >
-                              {t('dr_amend_version')}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                      <ul className="mt-2 text-xs text-slate-700">
-                        {rx.items.map((i) => (
-                          <li key={i.id} className="mb-1">
-                            • <strong>{i.medication_name}</strong> — {i.dosage}, {i.frequency} ({t('dr_n_days', { n: i.duration_days })})
-                            {i.food_timing && <span className="text-slate-500"> • {t(`food_${i.food_timing}`)}</span>}
-                            {i.timing_slots && i.timing_slots.length > 0 && (
-                              <span className="text-slate-500"> • {i.timing_slots.map((s) => t(`slot_${s}`)).join(', ')}</span>
-                            )}
-                            {i.purpose && <span className="block pl-3 text-slate-500">{t('purpose')}: {i.purpose}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    </Card>
-                  ))}
-
-                  {amendRxId && (
-                    <Card className="border-amber-300 bg-amber-50/40">
-                      <h3 className="mb-2 text-sm font-semibold text-slate-900">{t('dr_amend_rx_title')}</h3>
-                      <form
-                        className="space-y-2.5"
-                        onSubmit={async (e) => {
-                          e.preventDefault();
-                          try {
-                            await api.post(`/prescriptions/${amendRxId}/amend`, {
-                              amendment_reason: amendReason,
-                              items: amendItems,
-                            });
-                            setAmendRxId(null);
-                            setAmendReason('');
-                            setFeedback(t('dr_fb_rx_amended'));
-                            qc.invalidateQueries({ queryKey: ['doctor-patient-ehr', activePatientId] });
-                          } catch (err: any) {
-                            setFeedback(apiError(err, t('dr_err_amend_rejected')));
-                          }
-                        }}
-                      >
-                        <Input label={t('dr_amend_reason')} required value={amendReason} onChange={(e) => setAmendReason(e.target.value)} />
-                        {amendItems.map((it, idx) => {
-                          const set = (patch: Partial<EditableItem>) =>
-                            setAmendItems((prev) => prev.map((p, j) => (j === idx ? { ...p, ...patch } : p)));
-                          return (
-                            <div key={idx} className="grid gap-2 rounded border border-amber-200 bg-white p-2 sm:grid-cols-2">
-                              <Input label={t('dr_medication')} required value={it.medication_name} onChange={(e) => set({ medication_name: e.target.value })} />
-                              <Input label={t('dr_dosage')} required value={it.dosage} onChange={(e) => set({ dosage: e.target.value })} />
-                              <Input label={t('dr_frequency')} required value={it.frequency} onChange={(e) => set({ frequency: e.target.value })} />
-                              <Input
-                                label={t('dr_duration_days')}
-                                type="number"
-                                required
-                                value={String(it.duration_days)}
-                                onChange={(e) => set({ duration_days: Number(e.target.value) || 1 })}
-                              />
-                              {amendItems.length > 1 && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setAmendItems((prev) => prev.filter((_, j) => j !== idx))}
-                                >
-                                  {t('dr_remove_medicine')}
-                                </Button>
-                              )}
-                            </div>
-                          );
-                        })}
-                        <div className="flex gap-2">
-                          <Button type="submit" size="sm">{t('dr_confirm_new_version')}</Button>
-                          <Button type="button" size="sm" variant="ghost" onClick={() => setAmendRxId(null)}>{t('dr_cancel')}</Button>
-                        </div>
-                      </form>
-                    </Card>
-                  )}
-                </div>
-              </div>
-            ) : null
+            <PrescriptionPad
+              patients={patients}
+              activePatientId={activePatientId}
+              onSelectPatient={setSelectedPatientId}
+              onFeedback={setFeedback}
+            />
           }
+        />
+
+        <Route
+          path="requests"
+          element={
+            <CareRequests
+              onFeedback={setFeedback}
+              onOpenPatient={(id) => {
+                setSearch('');
+                setSelectedPatientId(id);
+                navigate('/doctor/prescriptions');
+              }}
+            />
+          }
+        />
+
+        <Route
+          path="consumption"
+          element={activePatientId ? <ConsumptionReport patientId={activePatientId} /> : <p className="text-sm text-slate-500">{t('dr_select_patient')}</p>}
         />
 
         <Route
           path="ai-review"
           element={
-            <div className="space-y-6">
+            activePatientId ? (
+              <ReportReview patientId={activePatientId}>
+                <div className="space-y-6">
               <Alert tone="warning">{aiSummary?.disclaimer || t('aiDisclaimer')}</Alert>
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card>
@@ -765,76 +617,24 @@ export const DoctorPortal: React.FC = () => {
                   </div>
                 </Card>
               </div>
-            </div>
+                </div>
+              </ReportReview>
+            ) : (
+              <p className="text-sm text-slate-500">{t('dr_select_patient')}</p>
+            )
           }
         />
 
         <Route
           path="appointments"
           element={
-            <div className="space-y-6">
-            {activePatientId && (
-              <Card>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-semibold text-slate-900">{t('followUp')}</h2>
-                    <p className="text-xs text-slate-600">
-                      {t('dr_followup_desc', { name: ehr?.patient.full_name || t('dr_the_active_patient') })}
-                    </p>
-                  </div>
-                  {!showFollowUp && <Button onClick={() => setShowFollowUp(true)}>{t('dr_schedule_followup')}</Button>}
-                </div>
-                {showFollowUp && (
-                  <div className="mt-3">
-                    <FollowUpForm
-                      patientId={activePatientId}
-                      patientName={ehr?.patient.full_name}
-                      onDone={(m) => {
-                        setFeedback(m);
-                        setShowFollowUp(false);
-                        qc.invalidateQueries({ queryKey: ['doctor-appointments'] });
-                      }}
-                      onCancel={() => setShowFollowUp(false)}
-                    />
-                  </div>
-                )}
-              </Card>
-            )}
-            <Card>
-              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_appt_schedule_title')}</h2>
-              <div className="space-y-2.5">
-                {appointments.length === 0 && <p className="text-sm text-slate-500">{t('dr_no_appts')}</p>}
-                {(appointments as AppointmentRow[]).map((a) => (
-                  <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{a.patient_name}</p>
-                      <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString(locale)} • {label('dr_appt_type_', a.appointment_type)} • {a.reason}</p>
-                      <AppointmentMeta appt={a} />
-                      {a.status === 'scheduled' && a.appointment_type === 'teleconsultation' && (
-                        <div className="mt-2">
-                          <AttachMeetLink appt={a} onDone={(m) => setFeedback(m)} />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge tone={a.status === 'completed' ? 'green' : a.status === 'cancelled' ? 'red' : 'blue'}>{label('dr_appt_status_', a.status)}</Badge>
-                      {a.status === 'scheduled' && (
-                        <Button
-                          size="sm"
-                          onClick={async () => {
-                            await api.patch(`/appointments/${a.id}`, { status: 'completed' });
-                            qc.invalidateQueries({ queryKey: ['doctor-appointments'] });
-                          }}
-                        >
-                          {t('dr_mark_completed')}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-            </div>
+            <DoctorAppointments
+              appointments={appointments as AppointmentRow[]}
+              activePatientId={activePatientId}
+              activePatientName={ehr?.patient.full_name}
+              onFeedback={setFeedback}
+              label={label}
+            />
           }
         />
 
@@ -884,32 +684,7 @@ export const DoctorPortal: React.FC = () => {
           }
         />
 
-        <Route
-          path="availability"
-          element={
-            <Card className="max-w-lg">
-              <h2 className="mb-3 text-base font-semibold text-slate-900">{t('dr_avail_title')}</h2>
-              <div className="space-y-3">
-                <Input label={t('dr_monday_slots')} value={availMonday} onChange={(e) => setAvailMonday(e.target.value)} />
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={teleEnabled} onChange={(e) => setTeleEnabled(e.target.checked)} />
-                  {t('dr_enable_tele')}
-                </label>
-                <Button
-                  onClick={async () => {
-                    await api.put('/doctors/me/availability', {
-                      availability_schedule: { monday: availMonday.split(',').map((s) => s.trim()) },
-                      teleconsultation_enabled: teleEnabled,
-                    });
-                    setFeedback(t('dr_fb_avail_saved'));
-                  }}
-                >
-                  {t('dr_save_avail')}
-                </Button>
-              </div>
-            </Card>
-          }
-        />
+        <Route path="availability" element={<AvailabilityEditor onSaved={setFeedback} />} />
       </Routes>
     </PortalLayout>
   );

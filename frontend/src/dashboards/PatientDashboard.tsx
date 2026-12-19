@@ -11,7 +11,6 @@ import {
   Clock,
   Download,
   FileText,
-  HeartPulse,
   Lock,
   MessageSquare,
   PhoneCall,
@@ -21,6 +20,7 @@ import {
   Stethoscope,
   Upload,
   UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import {
   CartesianGrid,
@@ -36,10 +36,13 @@ import { PortalLayout, NavItem } from '../layouts/PortalLayout';
 import { useAccessibility } from '../contexts/AccessibilityContext';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
-import { PatientEHR, Prescription, RiskIndicator } from '../types/api';
-import { Alert, Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
+import { MyCare, PatientEHR, Prescription, RiskIndicator } from '../types/api';
+import { Alert, Badge, Button, Card, EmptyState, Input, Select, StatCard } from '../components/ui/Primitives';
 import { SymptomTracker } from '../features/SymptomTracker';
 import { PreventionLibrary } from '../features/PreventionLibrary';
+import { FindDoctor, RequestStatusCard } from '../features/FindDoctor';
+import { PatientAppointments } from '../features/PatientAppointments';
+import { dosePattern } from '../features/rxUtils';
 import { MyMedicines } from '../features/MyMedicines';
 import { ChatAssistant } from '../features/ChatAssistant';
 import { AppointmentMeta, drName } from '../features/common';
@@ -77,6 +80,18 @@ export const PatientPortal: React.FC = () => {
     queryFn: async () => (await api.get('/doctors/verified')).data,
   });
 
+  // Doctors who accepted this patient; booking and messaging are limited to them
+  const { data: myCare } = useQuery<MyCare>({
+    queryKey: ['my-care'],
+    queryFn: async () => (await api.get('/care/me')).data,
+    refetchInterval: 60_000,
+  });
+  const careTeam = myCare?.care_team || [];
+  const hasDoctor = careTeam.length > 0;
+  const upcomingFirstVisit = myCare?.requests.find(
+    (r) => r.status === 'accepted' && r.first_appointment?.status === 'scheduled' && new Date(r.first_appointment.scheduled_end) > new Date()
+  );
+
   const { data: consents = [] } = useQuery<any[]>({
     queryKey: ['consents-me'],
     queryFn: async () => (await api.get('/consent/me')).data,
@@ -87,18 +102,7 @@ export const PatientPortal: React.FC = () => {
     queryFn: async () => (await api.get('/messages')).data,
   });
 
-  const { data: articles = [] } = useQuery<any[]>({
-    queryKey: ['education-articles'],
-    queryFn: async () => (await api.get('/education/articles')).data,
-  });
-
   const patientId = ehr?.patient?.id;
-
-  const { data: preventiveData } = useQuery<any>({
-    queryKey: ['preventive-care', patientId],
-    enabled: !!patientId,
-    queryFn: async () => (await api.get(`/preventive-care/patient/${patientId}`)).data,
-  });
 
   const { data: riskData } = useQuery<{ diagnostic_claim: boolean; disclaimer: string; indicators: RiskIndicator[] }>({
     queryKey: ['risk-indicators', patientId],
@@ -114,6 +118,7 @@ export const PatientPortal: React.FC = () => {
 
   const navItems: NavItem[] = [
     { to: '/patient', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
+    { to: '/patient/find-doctor', label: t('nav_find_doctor'), icon: <UserPlus className="h-4 w-4" /> },
     { to: '/patient/timeline', label: t('timeline'), icon: <Clock className="h-4 w-4" /> },
     { to: '/patient/prescriptions', label: t('prescriptions'), icon: <FileText className="h-4 w-4" /> },
     { to: '/patient/medicines', label: t('myMedicines'), icon: <Pill className="h-4 w-4" /> },
@@ -121,7 +126,6 @@ export const PatientPortal: React.FC = () => {
     { to: '/patient/documents', label: t('documents'), icon: <FileText className="h-4 w-4" /> },
     { to: '/patient/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
     { to: '/patient/prevention', label: t('preventionLibrary'), icon: <BookOpenCheck className="h-4 w-4" /> },
-    { to: '/patient/preventive', label: t('preventiveCare'), icon: <HeartPulse className="h-4 w-4" /> },
     { to: '/patient/assistant', label: t('aiAssistant'), icon: <Bot className="h-4 w-4" /> },
     { to: '/patient/consent', label: t('consentPrivacy'), icon: <Shield className="h-4 w-4" /> },
     { to: '/patient/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
@@ -139,10 +143,6 @@ export const PatientPortal: React.FC = () => {
   const [uploadCat, setUploadCat] = useState('lab_report');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
 
-  const [apptDocId, setApptDocId] = useState('');
-  const [apptDate, setApptDate] = useState('');
-  const [apptType, setApptType] = useState('teleconsultation');
-  const [apptReason, setApptReason] = useState('');
 
   const [vitalSbp, setVitalSbp] = useState('');
   const [vitalDbp, setVitalDbp] = useState('');
@@ -192,28 +192,6 @@ export const PatientPortal: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['patient-ehr-me'] });
     } catch (err: any) {
       setFeedbackMsg(err.response?.data?.detail || t('pt_upload_rejected'));
-    }
-  };
-
-  const handleBookAppointment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const docId = apptDocId || verifiedDoctors[0]?.id;
-    if (!docId || !apptDate) return;
-    const start = new Date(apptDate);
-    const end = new Date(start.getTime() + 30 * 60000);
-    try {
-      await api.post('/appointments', {
-        doctor_id: docId,
-        scheduled_start: start.toISOString(),
-        scheduled_end: end.toISOString(),
-        appointment_type: apptType,
-        reason: apptReason,
-      });
-      setFeedbackMsg(t('pt_appt_booked'));
-      setApptReason('');
-      qc.invalidateQueries({ queryKey: ['appointments'] });
-    } catch (err: any) {
-      setFeedbackMsg(err.response?.data?.detail || t('pt_appt_book_failed'));
     }
   };
 
@@ -319,7 +297,13 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
         <Route
           index
           element={
+            myCare && !hasDoctor ? (
+              <FindDoctor onboarding />
+            ) : (
             <div className="space-y-6">
+              {upcomingFirstVisit && (
+                <RequestStatusCard req={upcomingFirstVisit} onChanged={() => qc.invalidateQueries({ queryKey: ['my-care'] })} />
+              )}
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-semibold text-slate-900">
@@ -468,6 +452,7 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
                         )}
                       </div>
                     ))}
+                    {reminders.length === 0 && <EmptyState title={t('pt_no_reminders')} />}
                   </div>
                 </Card>
 
@@ -491,12 +476,16 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
                         <p className="mt-0.5 text-slate-500">{ind.historical_trend} — {ind.recommended_next_step}</p>
                       </div>
                     ))}
+                    {(riskData?.indicators || []).length === 0 && <EmptyState title={t('pt_no_risk')} body={t('pt_no_risk_body')} />}
                   </div>
                 </Card>
               </div>
             </div>
+            )
           }
         />
+
+        <Route path="find-doctor" element={<FindDoctor onboarding={!!myCare && !hasDoctor} />} />
 
         <Route
           path="timeline"
@@ -623,10 +612,15 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
                         {rx.items.map((item) => (
                           <React.Fragment key={item.id}>
                             <tr className="border-b border-slate-100">
-                              <td className="py-1.5 font-semibold">{item.medication_name}</td>
+                              <td className="py-1.5 font-semibold">
+                                <span className="underline decoration-sky-600 decoration-2 underline-offset-4">{item.medication_name}</span>
+                              </td>
                               <td className="py-1.5">{item.dosage}</td>
                               <td className="py-1.5">
-                                {item.frequency}
+                                <span className="mr-1.5 font-mono font-semibold text-sky-800">{dosePattern(item.timing_slots)}</span>
+                                {item.timing_slots && item.timing_slots.length > 0
+                                  ? item.timing_slots.map((sl) => t(`dose_${sl}`)).join(', ')
+                                  : item.frequency}
                                 {item.food_timing && <span className="text-slate-500"> • {t(`food_${item.food_timing}`)}</span>}
                               </td>
                               <td className="py-1.5">{t('pt_days_count', { n: item.duration_days })}</td>
@@ -751,114 +745,16 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
         <Route
           path="appointments"
           element={
-            <div className="grid gap-6 lg:grid-cols-3">
-              <Card className="lg:col-span-2">
-                <h2 className="mb-3 text-base font-semibold text-slate-900">{t('pt_your_appts')}</h2>
-                <div className="space-y-3">
-                  {appointments.map((a) => (
-                    <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
-                      <div>
-                        <p className="font-semibold text-slate-900">{drName(a.doctor_name)} ({a.doctor_specialisation})</p>
-                        <p className="text-xs text-slate-600">{new Date(a.scheduled_start).toLocaleString(locale)} • {label('pt_appt_type_', a.appointment_type)}</p>
-                        <p className="text-xs text-slate-500">{a.reason}</p>
-                        <AppointmentMeta appt={a} />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge tone={a.status === 'scheduled' ? 'blue' : a.status === 'cancelled' ? 'red' : 'green'}>
-                          {label('pt_appt_status_', a.status)}
-                        </Badge>
-                        {a.status === 'scheduled' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={async () => {
-                              await api.patch(`/appointments/${a.id}`, { status: 'cancelled', cancellation_reason: 'Patient cancelled' });
-                              qc.invalidateQueries({ queryKey: ['appointments'] });
-                            }}
-                          >
-                            {t('pt_cancel')}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              <Card>
-                <h3 className="mb-3 text-base font-semibold text-slate-900">{t('pt_book_appt')}</h3>
-                <form onSubmit={handleBookAppointment} className="space-y-3">
-                  <Select label={t('pt_verified_doctor')} value={apptDocId} onChange={(e) => setApptDocId(e.target.value)}>
-                    {verifiedDoctors.map((d) => (
-                      <option key={d.id} value={d.id}>{d.full_name} — {d.specialisation}</option>
-                    ))}
-                  </Select>
-                  <Input label={t('pt_date_time')} type="datetime-local" required value={apptDate} onChange={(e) => setApptDate(e.target.value)} />
-                  <Select label={t('pt_consult_mode')} value={apptType} onChange={(e) => setApptType(e.target.value)}>
-                    <option value="teleconsultation">{t('pt_appt_type_teleconsultation')}</option>
-                    <option value="in_person">{t('pt_appt_type_in_person')}</option>
-                    <option value="rural_clinic">{t('pt_appt_type_rural_clinic')}</option>
-                  </Select>
-                  <Input label={t('pt_reason_visit')} required value={apptReason} onChange={(e) => setApptReason(e.target.value)} />
-                  <Button type="submit" className="w-full">{t('pt_confirm_booking')}</Button>
-                </form>
-              </Card>
-            </div>
-          }
-        />
-
-        <Route
-          path="preventive"
-          element={
-            <div className="space-y-6">
-              <Alert tone="info" title={t('pt_prev_alert_title')}>
-                {preventiveData?.educational_disclaimer || t('aiDisclaimer')}
-              </Alert>
-              <div className="grid gap-6 lg:grid-cols-2">
-                <Card>
-                  <h2 className="mb-3 text-base font-semibold text-slate-900">{t('pt_prev_checklist')}</h2>
-                  <div className="space-y-3">
-                    {(preventiveData?.plans || []).map((p: any) => (
-                      <div key={p.id} className="rounded-lg border border-slate-200 p-3 text-sm">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-slate-900">{language === 'ta' && p.title_ta ? p.title_ta : p.title_en}</span>
-                          <Badge tone="green">{label('pt_prev_status_', p.status)}</Badge>
-                        </div>
-                        <p className="mt-1 text-xs text-slate-600">{language === 'ta' && p.description_ta ? p.description_ta : p.description_en}</p>
-                        <p className="mt-1 text-xs text-slate-400">{t('pt_frequency')}: {p.recommended_frequency} • {p.source_guideline}</p>
-                      </div>
-                    ))}
-                    {(preventiveData?.suggested_items || []).map((s: any, idx: number) => (
-                      <div key={idx} className="rounded-lg border border-dashed border-sky-300 bg-sky-50/40 p-3 text-sm">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-slate-900">{language === 'ta' && s.title_ta ? s.title_ta : s.title_en}</span>
-                          <Badge tone="blue">{t('pt_suggested_badge')}</Badge>
-                        </div>
-                        <p className="mt-1 text-xs text-slate-600">{language === 'ta' && s.description_ta ? s.description_ta : s.description_en}</p>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-
-                <Card>
-                  <h2 className="mb-3 text-base font-semibold text-slate-900">
-                    {t('pt_articles_title')}
-                  </h2>
-                  <div className="space-y-3">
-                    {articles.map((art) => (
-                      <div key={art.id} className="rounded-lg border border-slate-200 p-3">
-                        <Badge tone="blue">{art.category}</Badge>
-                        <h3 className="mt-1.5 text-sm font-semibold text-slate-900">
-                          {language === 'ta' ? art.title_ta : art.title_en}
-                        </h3>
-                        <p className="mt-1 text-xs text-slate-700">{language === 'ta' ? art.content_ta : art.content_en}</p>
-                        <p className="mt-1.5 text-[11px] font-medium text-teal-700">{t('pt_source')}: {art.source_citation}</p>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              </div>
-            </div>
+            <PatientAppointments
+              appointments={appointments}
+              careTeam={careTeam}
+              onFeedback={setFeedbackMsg}
+              top={
+                upcomingFirstVisit ? (
+                  <RequestStatusCard req={upcomingFirstVisit} onChanged={() => qc.invalidateQueries({ queryKey: ['my-care'] })} />
+                ) : undefined
+              }
+            />
           }
         />
 
@@ -869,7 +765,7 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
               <div className="lg:col-span-8">
                 <ChatAssistant patientId={patientId} />
               </div>
-              <Card className="lg:col-span-4">
+              <Card className="self-start lg:col-span-4">
                 <h3 className="mb-1 text-base font-semibold text-slate-900">{t('pt_early_risk')}</h3>
                 <p className="mb-3 text-[11px] text-slate-500">{t('aiDisclaimer')}</p>
                 <div className="space-y-2.5">
@@ -881,6 +777,7 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
                       <p className="mt-1 font-medium text-sky-800">{t('pt_next_step')}: {ind.recommended_next_step}</p>
                     </div>
                   ))}
+                  {(riskData?.indicators || []).length === 0 && <EmptyState title={t('pt_no_risk')} body={t('pt_no_risk_body')} />}
                 </div>
               </Card>
             </div>
@@ -897,25 +794,29 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
                 <h2 className="mb-3 text-base font-semibold text-slate-900">{t('pt_consent_title')}</h2>
-                <form
-                  className="mb-4 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const docId = consentDocId || verifiedDoctors[0]?.id;
-                    if (!docId || !consentPurpose) return;
-                    await api.post('/consent', { granted_to_doctor_id: docId, purpose: consentPurpose });
-                    setConsentPurpose('');
-                    qc.invalidateQueries({ queryKey: ['consents-me'] });
-                  }}
-                >
-                  <Select label={t('pt_grant_access')} value={consentDocId} onChange={(e) => setConsentDocId(e.target.value)}>
-                    {verifiedDoctors.map((d) => (
-                      <option key={d.id} value={d.id}>{d.full_name} ({d.specialisation})</option>
-                    ))}
-                  </Select>
-                  <Input label={t('pt_purpose')} required value={consentPurpose} onChange={(e) => setConsentPurpose(e.target.value)} placeholder={t('pt_purpose_placeholder')} />
-                  <Button type="submit" size="sm">{t('pt_grant_consent')}</Button>
-                </form>
+                {verifiedDoctors.length === 0 ? (
+                  <div className="mb-4"><Alert tone="info">{t('au_no_verified_doctors')}</Alert></div>
+                ) : (
+                  <form
+                    className="mb-4 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const docId = consentDocId || verifiedDoctors[0]?.id;
+                      if (!docId || !consentPurpose) return;
+                      await api.post('/consent', { granted_to_doctor_id: docId, purpose: consentPurpose });
+                      setConsentPurpose('');
+                      qc.invalidateQueries({ queryKey: ['consents-me'] });
+                    }}
+                  >
+                    <Select label={t('pt_grant_access')} value={consentDocId} onChange={(e) => setConsentDocId(e.target.value)}>
+                      {verifiedDoctors.map((d) => (
+                        <option key={d.id} value={d.id}>{d.full_name} ({d.specialisation})</option>
+                      ))}
+                    </Select>
+                    <Input label={t('pt_purpose')} required value={consentPurpose} onChange={(e) => setConsentPurpose(e.target.value)} placeholder={t('pt_purpose_placeholder')} />
+                    <Button type="submit" size="sm">{t('pt_grant_consent')}</Button>
+                  </form>
+                )}
 
                 <div className="space-y-2">
                   {consents.map((c) => (
@@ -984,34 +885,38 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
               </Card>
               <Card>
                 <h3 className="mb-3 text-base font-semibold text-slate-900">{t('pt_send_message')}</h3>
-                <form
-                  className="space-y-3"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const recUid = msgRecipient || verifiedDoctors[0]?.user_id;
-                    if (!recUid) return;
-                    await api.post('/messages', { recipient_user_id: recUid, subject: msgSubject, body: msgBody });
-                    setMsgSubject('');
-                    setMsgBody('');
-                    qc.invalidateQueries({ queryKey: ['messages'] });
-                  }}
-                >
-                  <Select label={t('pt_verified_doctor')} value={msgRecipient} onChange={(e) => setMsgRecipient(e.target.value)}>
-                    {verifiedDoctors.map((d) => (
-                      <option key={d.user_id} value={d.user_id}>{d.full_name}</option>
-                    ))}
-                  </Select>
-                  <Input label={t('pt_subject')} required value={msgSubject} onChange={(e) => setMsgSubject(e.target.value)} />
-                  <textarea
-                    className="w-full rounded-lg border border-slate-300 p-2 text-sm"
-                    rows={4}
-                    required
-                    placeholder={t('pt_message_placeholder')}
-                    value={msgBody}
-                    onChange={(e) => setMsgBody(e.target.value)}
-                  />
-                  <Button type="submit" className="w-full">{t('pt_send_encrypted')}</Button>
-                </form>
+                {!hasDoctor ? (
+                  <Alert tone="info">{t('cr_book_needs_doctor')}</Alert>
+                ) : (
+                  <form
+                    className="space-y-3"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const recUid = msgRecipient || careTeam[0]?.user_id;
+                      if (!recUid) return;
+                      await api.post('/messages', { recipient_user_id: recUid, subject: msgSubject, body: msgBody });
+                      setMsgSubject('');
+                      setMsgBody('');
+                      qc.invalidateQueries({ queryKey: ['messages'] });
+                    }}
+                  >
+                    <Select label={t('pt_verified_doctor')} value={msgRecipient} onChange={(e) => setMsgRecipient(e.target.value)}>
+                      {careTeam.map((d) => (
+                        <option key={d.user_id} value={d.user_id}>{d.full_name}</option>
+                      ))}
+                    </Select>
+                    <Input label={t('pt_subject')} required value={msgSubject} onChange={(e) => setMsgSubject(e.target.value)} />
+                    <textarea
+                      className="w-full rounded-lg border border-slate-300 p-2 text-sm"
+                      rows={4}
+                      required
+                      placeholder={t('pt_message_placeholder')}
+                      value={msgBody}
+                      onChange={(e) => setMsgBody(e.target.value)}
+                    />
+                    <Button type="submit" className="w-full">{t('pt_send_encrypted')}</Button>
+                  </form>
+                )}
               </Card>
             </div>
           }
