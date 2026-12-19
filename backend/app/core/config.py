@@ -7,9 +7,17 @@ from cryptography.fernet import Fernet
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-def _default_dev_fernet_key() -> str:
-    # Deterministic only if not provided in dev; in production STORAGE_ENCRYPTION_KEY must be set via env.
-    return os.environ.get("DEV_FALLBACK_FERNET_KEY") or Fernet.generate_key().decode("utf-8")
+def _default_dev_fernet_key(storage: Path) -> str:
+    """Development only: a random key made once per machine and kept in the git-ignored private storage folder, so
+    uploaded files and saved AI keys stay readable after a restart. Production must set STORAGE_ENCRYPTION_KEY."""
+    path = storage / ".dev_encryption_key"
+    if not path.exists():
+        try:
+            with path.open("x", encoding="ascii") as f:
+                f.write(Fernet.generate_key().decode("ascii"))
+        except FileExistsError:
+            pass  # another worker created it first
+    return path.read_text(encoding="ascii").strip()
 
 
 class Settings(BaseSettings):
@@ -46,10 +54,10 @@ class Settings(BaseSettings):
     S3_SECRET_ACCESS_KEY: str = ""
     S3_REGION: str = "ap-south-1"
 
-    AI_PROVIDER: str = "rule_based"
-    AI_API_KEY: str = ""
-    AI_API_BASE_URL: str = ""
-    AI_MODEL_NAME: str = ""
+    # Optional AI keys. An admin picks the engine in the app and can save a key there instead.
+    ANTHROPIC_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
+    GEMINI_API_KEY: str = ""
 
     # Google Meet teleconsultations (optional; manual Meet links are used when unset)
     GOOGLE_CLIENT_ID: str = ""
@@ -76,7 +84,7 @@ class Settings(BaseSettings):
             if not self.DOCUMENT_URL_SIGNING_KEY or "REPLACE_WITH" in self.DOCUMENT_URL_SIGNING_KEY:
                 self.DOCUMENT_URL_SIGNING_KEY = os.urandom(32).hex()
             if not self.STORAGE_ENCRYPTION_KEY or "REPLACE_WITH" in self.STORAGE_ENCRYPTION_KEY:
-                self.STORAGE_ENCRYPTION_KEY = _default_dev_fernet_key()
+                self.STORAGE_ENCRYPTION_KEY = _default_dev_fernet_key(self.resolved_storage_path)
 
     @property
     def cors_origins_list(self) -> List[str]:

@@ -1,0 +1,64 @@
+import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ShieldCheck } from 'lucide-react';
+import { useAccessibility } from '../../contexts/AccessibilityContext';
+import { api } from '../../services/api';
+import { Badge, Input } from '../../components/ui/Primitives';
+import { FlagSource, SEVERITY_TONE } from './Remedies';
+import { SafetyFlag, Severity, SideEffectLink } from './types';
+
+interface Result {
+  flags: SafetyFlag[];
+  severity: Severity | null;
+  checked: { medicines: number; allergies: number; remedies: number };
+  possible_side_effects: SideEffectLink[];
+}
+
+/** Runs while the doctor types a prescription. An allergy conflict asks for a reason, which the audit log keeps. */
+export const SafetyCheck: React.FC<{
+  patientId: string;
+  items: { medication_name: string; dosage: string }[];
+  reason: string;
+  onReason: (v: string) => void;
+}> = ({ patientId, items, reason, onReason }) => {
+  const { t, pick } = useAccessibility();
+  const key = JSON.stringify(items.filter((i) => i.medication_name.trim().length > 2).map((i) => ({ medication_name: i.medication_name.trim(), dosage: i.dosage })));
+  const [settled, setSettled] = useState('[]');
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(key), 400);
+    return () => clearTimeout(id);
+  }, [key]);
+
+  const { data } = useQuery<Result>({
+    queryKey: ['safety-check', patientId, settled],
+    enabled: settled !== '[]',
+    queryFn: async () => (await api.post(`/patients/${patientId}/safety-check`, { items: JSON.parse(settled) })).data,
+  });
+  if (!data || settled === '[]') return null;
+
+  return (
+    <div className="space-y-2" aria-live="polite">
+      {data.flags.map((f, i) => (
+        <div key={i} className={`rounded-lg p-3 ${f.severity === 'caution' ? 'bg-amber-100' : 'bg-rose-100'}`}>
+          <Badge tone={SEVERITY_TONE[f.severity]}>{t(`cl_sev_${f.severity}`)}</Badge>
+          <p className="mt-1 text-sm text-slate-900">{f.doctor_message}</p>
+          <FlagSource flag={f} />
+        </div>
+      ))}
+      {data.possible_side_effects.map((l) => (
+        <p key={l.symptom_log_id + l.prescription_item_id} className="rounded-lg bg-amber-100 p-3 text-sm text-slate-900">
+          {t('cl_sc_cascade', { symptom: (pick(l.symptom) || '').toLowerCase(), medicine: l.medicine })}
+        </p>
+      ))}
+      {data.flags.length === 0 && (
+        <p className="flex items-start gap-2 text-sm text-slate-700">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+          {t('cl_sc_clear', { medicines: data.checked.medicines, allergies: data.checked.allergies, remedies: data.checked.remedies })}
+        </p>
+      )}
+      {data.severity === 'stop' && (
+        <Input id="override-reason" label={t('cl_sc_reason')} required minLength={5} maxLength={500} value={reason} onChange={(e) => onReason(e.target.value)} />
+      )}
+    </div>
+  );
+};

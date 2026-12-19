@@ -13,6 +13,7 @@ interface ChatMsg {
   sources?: { title: string; citation: string }[];
   actions?: { label: string; route: string }[];
   disclaimer?: string;
+  engine?: string | null;
 }
 
 const STORAGE_KEY = 'inomed_chat_history';
@@ -61,6 +62,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
           sources: res.data.sources,
           actions: res.data.suggested_actions,
           disclaimer: res.data.disclaimer,
+          engine: res.data.engine,
         },
       ]);
     } catch (err) {
@@ -136,6 +138,7 @@ export const ChatAssistant: React.FC<{ patientId?: string }> = ({ patientId }) =
                     ))}
                   </div>
                 )}
+                {m.engine && <p className="text-xs text-slate-600">{t('ai_chat_by', { engine: m.engine })}</p>}
                 {m.sources && m.sources.length > 0 && (
                   <p className="text-[11px] text-slate-500">
                     {t('sources')}: {m.sources.map((s) => `${s.title} (${s.citation})`).join(' • ')}

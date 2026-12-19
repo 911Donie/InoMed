@@ -7,6 +7,9 @@ import {
   BookOpenCheck,
   Bot,
   Calendar,
+  Home,
+  Leaf,
+  Mic,
   CheckCircle2,
   Clock,
   Download,
@@ -21,6 +24,8 @@ import {
   Stethoscope,
   Upload,
   UserCheck,
+  ScanLine,
+  Sun,
 } from 'lucide-react';
 import {
   CartesianGrid,
@@ -38,7 +43,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { PatientEHR, Prescription, RiskIndicator } from '../types/api';
 import { Alert, Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
-import { SymptomTracker } from '../features/SymptomTracker';
+import { CheckIn } from '../features/careloop/CheckIn';
+import { MyAIChoice, MyDay, StripCheck } from '../features/rehearsal/patient';
+import { PatientHome } from '../features/careloop/PatientHome';
+import { Remedies } from '../features/careloop/Remedies';
+import { SayItBack } from '../features/careloop/SayItBack';
 import { PreventionLibrary } from '../features/PreventionLibrary';
 import { MyMedicines } from '../features/MyMedicines';
 import { ChatAssistant } from '../features/ChatAssistant';
@@ -113,18 +122,23 @@ export const PatientPortal: React.FC = () => {
   });
 
   const navItems: NavItem[] = [
-    { to: '/patient', label: t('overview'), icon: <Activity className="h-4 w-4" />, end: true },
-    { to: '/patient/timeline', label: t('timeline'), icon: <Clock className="h-4 w-4" /> },
-    { to: '/patient/prescriptions', label: t('prescriptions'), icon: <FileText className="h-4 w-4" /> },
+    { to: '/patient', label: t('cl_nav_today'), icon: <Home className="h-4 w-4" />, end: true },
+    { to: '/patient/say-it-back', label: t('cl_nav_sib'), icon: <Mic className="h-4 w-4" />, group: t('cl_grp_between') },
+    { to: '/patient/remedies', label: t('cl_nav_remedies'), icon: <Leaf className="h-4 w-4" /> },
+    { to: '/patient/symptoms', label: t('cl_nav_checkin'), icon: <Stethoscope className="h-4 w-4" /> },
     { to: '/patient/medicines', label: t('myMedicines'), icon: <Pill className="h-4 w-4" /> },
-    { to: '/patient/symptoms', label: t('symptomTracker'), icon: <Stethoscope className="h-4 w-4" /> },
-    { to: '/patient/documents', label: t('documents'), icon: <FileText className="h-4 w-4" /> },
-    { to: '/patient/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" /> },
+    { to: '/patient/my-day', label: t('rh_nav_day'), icon: <Sun className="h-4 w-4" /> },
+    { to: '/patient/strip-check', label: t('st_nav'), icon: <ScanLine className="h-4 w-4" /> },
+    { to: '/patient/appointments', label: t('appointments'), icon: <Calendar className="h-4 w-4" />, group: t('cl_grp_care') },
+    { to: '/patient/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
+    { to: '/patient/assistant', label: t('aiAssistant'), icon: <Bot className="h-4 w-4" /> },
     { to: '/patient/prevention', label: t('preventionLibrary'), icon: <BookOpenCheck className="h-4 w-4" /> },
     { to: '/patient/preventive', label: t('preventiveCare'), icon: <HeartPulse className="h-4 w-4" /> },
-    { to: '/patient/assistant', label: t('aiAssistant'), icon: <Bot className="h-4 w-4" /> },
+    { to: '/patient/numbers', label: t('cl_nav_numbers'), icon: <Activity className="h-4 w-4" />, group: t('cl_grp_record') },
+    { to: '/patient/timeline', label: t('timeline'), icon: <Clock className="h-4 w-4" /> },
+    { to: '/patient/prescriptions', label: t('prescriptions'), icon: <FileText className="h-4 w-4" /> },
+    { to: '/patient/documents', label: t('documents'), icon: <FileText className="h-4 w-4" /> },
     { to: '/patient/consent', label: t('consentPrivacy'), icon: <Shield className="h-4 w-4" /> },
-    { to: '/patient/messages', label: t('messages'), icon: <MessageSquare className="h-4 w-4" /> },
     { to: '/patient/profile', label: t('profileSecurity'), icon: <Lock className="h-4 w-4" /> },
   ];
 
@@ -316,8 +330,9 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
       )}
 
       <Routes>
+        <Route index element={<PatientHome firstName={ehr.patient.full_name.replace(/^DEMO /, '').split(' ')[0]} />} />
         <Route
-          index
+          path="numbers"
           element={
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -429,9 +444,9 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
                         <YAxis tick={{ fontSize: 12 }} />
                         <Tooltip />
                         <Legend />
-                        <Line type="monotone" dataKey="systolic" name={t('pt_systolic_bp')} stroke="#0369a1" strokeWidth={2} />
-                        <Line type="monotone" dataKey="diastolic" name={t('pt_diastolic_bp')} stroke="#0d9488" strokeWidth={2} />
-                        <Line type="monotone" dataKey="glucose" name={t('pt_col_glucose')} stroke="#d97706" strokeWidth={2} />
+                        <Line type="monotone" dataKey="systolic" name={t('pt_systolic_bp')} stroke="#4f5bc4" strokeWidth={2} />
+                        <Line type="monotone" dataKey="diastolic" name={t('pt_diastolic_bp')} stroke="#2f8a59" strokeWidth={2} />
+                        <Line type="monotone" dataKey="glucose" name={t('pt_col_glucose')} stroke="#b37800" strokeWidth={2} strokeDasharray="6 3" />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -887,7 +902,11 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
           }
         />
 
-        <Route path="symptoms" element={<SymptomTracker />} />
+        <Route path="symptoms" element={<CheckIn />} />
+        <Route path="say-it-back" element={<SayItBack />} />
+        <Route path="remedies" element={<Remedies />} />
+        <Route path="my-day" element={<MyDay />} />
+        <Route path="strip-check" element={<StripCheck />} />
         <Route path="prevention" element={<PreventionLibrary />} />
         <Route path="medicines" element={patientId ? <MyMedicines patientId={patientId} /> : null} />
 
@@ -895,6 +914,7 @@ ${rx.instructions ? `<h2>${escapeHtml(t('pt_instructions'))}</h2><p>${escapeHtml
           path="consent"
           element={
             <div className="grid gap-6 lg:grid-cols-2">
+              <MyAIChoice />
               <Card>
                 <h2 className="mb-3 text-base font-bold text-slate-900">{t('pt_consent_title')}</h2>
                 <form

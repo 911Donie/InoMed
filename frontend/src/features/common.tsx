@@ -19,7 +19,13 @@ export const TriageBadge: React.FC<{ level: TriageLevel }> = ({ level }) => {
 /** Locale for toLocaleString()/toLocaleDateString() matching the UI language. */
 export const dateLocale = (language: string): string => (language === 'ta' ? 'ta-IN' : language === 'hi' ? 'hi-IN' : 'en-IN');
 
-export const apiError =(err: any, fallback: string): string => {
+/** District in the UI language; districts without a translation stay as recorded. */
+export const districtName = (t: (key: string) => string, district: string): string => {
+  const name = t(`cl_d_${district}`);
+  return name.startsWith('cl_d_') ? district : name;
+};
+
+export const apiError = (err: any, fallback: string): string => {
   const detail = err?.response?.data?.detail;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail) && detail[0]?.msg) return detail.map((d: any) => d.msg).join('; ');

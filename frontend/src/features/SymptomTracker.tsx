@@ -15,7 +15,7 @@ const COMMON_SYMPTOMS: Record<string, string[]> = {
 
 const severityTone = (v: number) => (v >= 8 ? 'accent-rose-600' : v >= 5 ? 'accent-amber-500' : 'accent-emerald-600');
 
-export const SymptomTracker: React.FC = () => {
+export const SymptomTracker: React.FC<{ showForm?: boolean }> = ({ showForm = true }) => {
   const { t, language, pick } = useAccessibility();
   const qc = useQueryClient();
   const [symptom, setSymptom] = useState('');
@@ -61,7 +61,7 @@ export const SymptomTracker: React.FC = () => {
 
   return (
     <div className="grid gap-6 lg:grid-cols-5">
-      <div className="space-y-4 lg:col-span-2">
+      {showForm && <div className="space-y-4 lg:col-span-2">
         <Card>
           <div className="mb-1 flex items-center gap-2">
             <Stethoscope className="h-5 w-5 text-sky-700" />
@@ -156,9 +156,9 @@ export const SymptomTracker: React.FC = () => {
             </ul>
           </Alert>
         )}
-      </div>
+      </div>}
 
-      <Card className="lg:col-span-3">
+      <Card className={showForm ? 'lg:col-span-3' : 'lg:col-span-5'}>
         <h2 className="mb-3 text-base font-bold text-slate-900">{t('symptomHistory')}</h2>
         {logs.length === 0 && <p className="text-sm text-slate-500">—</p>}
         <ol className="space-y-2.5">

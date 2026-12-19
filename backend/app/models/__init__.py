@@ -1,3 +1,4 @@
+from app.models.ai_engine import AICallLog, AIEngineSettings, AIProviderKey, PatientAIChoice
 from app.models.audit import AuditLog, SystemConfig
 from app.models.care_and_ai import (
     AIClinicalSummary,
@@ -7,6 +8,7 @@ from app.models.care_and_ai import (
     Notification,
     PreventiveCarePlan,
 )
+from app.models.care_loop import CommunityAdvisory, CommunityDailyCount, PatientRoutine, RemedyLog, TeachBackSession
 from app.models.clinical import (
     Allergy,
     Appointment,
@@ -72,5 +74,14 @@ __all__ = [
     "SymptomLog",
     "DiseasePreventionGuide",
     "MedicationDoseLog",
+    "TeachBackSession",
+    "RemedyLog",
+    "CommunityDailyCount",
+    "CommunityAdvisory",
+    "PatientRoutine",
+    "AIEngineSettings",
+    "AIProviderKey",
+    "AICallLog",
+    "PatientAIChoice",
 ]
 

@@ -513,20 +513,12 @@ def record_dose(
     return {"prescription_item_id": str(payload.prescription_item_id), "date": day.isoformat(), "slot": payload.slot, "status": payload.status}
 
 
-@router.get("/patients/{patient_id}/adherence")
-def medication_adherence(
-    patient_id: uuid.UUID,
-    request: Request,
-    days: int = Query(default=7, ge=1, le=30),
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=False)
+def compute_adherence(db: Session, patient_id: uuid.UUID, days: int) -> dict:
     today = datetime.now(timezone.utc).date()
     per_item: dict[uuid.UUID, dict] = {}
     for offset in range(days):
         day = today - timedelta(days=offset)
-        for _, it in _active_items(db, patient.id, day):
+        for _, it in _active_items(db, patient_id, day):
             entry = per_item.setdefault(
                 it.id, {"medication_name": it.medication_name, "dosage": it.dosage, "expected": 0, "taken": 0, "skipped": 0}
             )
@@ -545,7 +537,7 @@ def medication_adherence(
     expected = sum(v["expected"] for v in per_item.values())
     taken = sum(v["taken"] for v in per_item.values())
     return {
-        "patient_id": str(patient.id),
+        "patient_id": str(patient_id),
         "days": days,
         "overall_percent": round(100 * taken / expected) if expected else None,
         "items": [
@@ -553,6 +545,18 @@ def medication_adherence(
             for k, v in per_item.items()
         ],
     }
+
+
+@router.get("/patients/{patient_id}/adherence")
+def medication_adherence(
+    patient_id: uuid.UUID,
+    request: Request,
+    days: int = Query(default=7, ge=1, le=30),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    patient = assert_patient_access(db, user=user, patient_id=patient_id, request=request, require_write=False)
+    return compute_adherence(db, patient.id, days)
 
 
 # =====================================================================
